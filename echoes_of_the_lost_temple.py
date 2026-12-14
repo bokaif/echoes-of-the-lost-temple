@@ -586,11 +586,114 @@ def build_floor(game, floor_num):
     ]
 
 
-
-
-
+# crystals, upgrades, vault switches, spikes, and north exit portal
 def collect_crystal(game, crystal):
+    if not crystal['alive']:
+        return
     crystal['alive'] = False
+    game['crystals_collected'] += 1
+    player = game['player']
+    healed = player['hp'] < player['max_hp']
+    if healed:
+        player['hp'] += 1
+    player['clone_charges'] = min(float(MAX_CLONES), player['clone_charges'] + 0.65)
+    game['score'] += 220
+    game['trauma'] = min(1.0, game['trauma'] + 0.25)
+    spawn_particles(game, crystal['x'], crystal['y'], 56.0, crystal['color'], 16, 260.0, 7.0)
+    add_popup(game, '+1 HP' if healed else f"{game['crystals_collected']}/3", crystal['color'], crystal['x'], crystal['y'], 96.0)
+
+
+def open_upgrade_screen(game):
+    pool = list(UPGRADES)
+    random.shuffle(pool)
+    game['upgrade_choices'] = pool[:3]
+    game['mode'] = MODE_UPGRADE
+
+
+def pick_upgrade(game, idx, on_next_floor):
+    if idx < 0 or idx >= len(game['upgrade_choices']):
+        return
+    chosen = game['upgrade_choices'][idx]
+    game['upgrades'][chosen['id']] = game['upgrades'].get(chosen['id'], 0) + 1
+    if chosen['id'] == 'shield':
+        game['player']['has_shield'] = True
+    game['mode'] = MODE_PLAY
+    game['upgrade_choices'] = []
+    on_next_floor(game)
+
+
+def update_world(game, dt, on_portal_enter, on_player_hit, on_enemy_hit):
+    player = game['player']
+    sim_time = game['sim_time']
+
+    # auto-collect crystals when walking close
+    for crystal in game['crystals']:
+        if crystal['alive'] and math.hypot(player['x'] - crystal['x'], player['y'] - crystal['y']) <= CRYSTAL_PICKUP_DIST:
+            collect_crystal(game, crystal)
+
+    # vault doors open only when player or clone stands on switch (plus interior escape sensor)
+    vault_crystal_taken = len(game['crystals']) > 0 and not game['crystals'][0]['alive']
+    for door in game['vault_doors']:
+        if vault_crystal_taken:
+            door['unlocked'] = True
+        gx1, gy1, gx2, gy2 = door['gate']
+        gcx, gcy = (gx1 + gx2) * 0.5, (gy1 + gy2) * 0.5
+        vx1, vy1, vx2, vy2 = door['vault_box']
+        inside_exit = vx1 < player['x'] < vx2 and vy1 < player['y'] < vy2 and math.hypot(player['x'] - gcx, player['y'] - gcy) < 120.0
+        pressed = door['unlocked'] or inside_exit or math.hypot(player['x'] - door['switch_x'], player['y'] - door['switch_y']) <= SWITCH_RADIUS
+        if not pressed:
+            for clone in game['clones']:
+                if math.hypot(clone['x'] - door['switch_x'], clone['y'] - door['switch_y']) <= SWITCH_RADIUS + 6.0:
+                    pressed = True
+                    break
+        if pressed:
+            door['hold_timer'] = 0.4
+        elif door['hold_timer'] > 0.0:
+            door['hold_timer'] = max(0.0, door['hold_timer'] - dt)
+            pressed = door['hold_timer'] > 0.0
+        door['pressed'] = pressed
+        door['open_amt'] += ((1.0 if pressed else 0.0) - door['open_amt']) * min(1.0, dt * 8.5)
+        if not pressed and door['open_amt'] < 0.70:
+            player['x'], player['y'] = resolve_box(player['x'], player['y'], PLAYER_RADIUS + 2.0, door['gate'])
+
+    # pop-up floor spikes damage both the player and knocked-back enemies
+    for spike in game['spikes']:
+        phase = (sim_time + spike['offset']) % SPIKE_CYCLE
+        if phase < 2.6:
+            spike['warning'], spike['active'], spike['height'] = False, False, 0.0
+        elif phase < 3.35:
+            spike['warning'], spike['active'], spike['height'] = True, False, 6.0
+        else:
+            spike['warning'], spike['active'] = False, True
+            t_in = phase - 3.35
+            if t_in < 0.14:
+                spike['height'] = 6.0 + (t_in / 0.14) * 38.0
+            elif t_in > 1.05:
+                spike['height'] = max(0.0, (1.25 - t_in) / 0.20 * 44.0)
+            else:
+                spike['height'] = 44.0
+        if spike['active'] and spike['height'] > 20.0:
+            if player['dash_timer'] <= 0.0 and not game['rewinding']:
+                if abs(player['x'] - spike['x']) < SPIKE_HALF and abs(player['y'] - spike['y']) < SPIKE_HALF:
+                    on_player_hit(game, 1, spike['x'], spike['y'], 'Hit by Floor Spikes')
+            for enemy in game['enemies']:
+                if enemy['alive'] and not enemy['is_boss'] and enemy['spike_cd'] <= 0.0:
+                    if abs(enemy['x'] - spike['x']) < SPIKE_HALF + 8.0 and abs(enemy['y'] - spike['y']) < SPIKE_HALF + 8.0:
+                        enemy['spike_cd'] = 0.9
+                        on_enemy_hit(game, enemy, 40.0, 'SPIKE!')
+
+    # open the north exit once all enemies and crystals are cleared
+    alive_enemies = sum(1 for enemy in game['enemies'] if enemy['alive'])
+    alive_crystals = sum(1 for crystal in game['crystals'] if crystal['alive'])
+    if not game['portal_open'] and alive_enemies == 0 and alive_crystals == 0:
+        game['portal_open'] = True
+        game['intro_timer'], game['intro_max'] = 2.0, 2.0
+        game['intro_title'], game['intro_sub'], game['intro_color'] = 'EXIT OPEN', 'GO NORTH', (0.32, 0.88, 0.92)
+    if game['portal_open']:
+        game['portal_amt'] = min(1.0, game['portal_amt'] + dt * 2.2)
+        if game['portal_amt'] > 0.72 and abs(player['x']) < 82.0 and player['y'] > ARENA_HALF - 88.0:
+            on_portal_enter(game)
+
 
 # sky dome, floating arena island, lit floor tiles, and ground indicators
 def draw_sky_and_floor(game, eye):
