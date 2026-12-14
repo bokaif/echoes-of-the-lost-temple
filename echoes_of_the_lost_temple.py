@@ -816,32 +816,289 @@ def queue_temple_world(game, draw_queue, eye, fwd):
 
 
 
-# preview loop for inspecting generated temple floors and themes
+def hit_enemy(game, enemy, dmg, src_x, src_y, knock, from_clone=False, is_parry=False, tag=None):
+    pass
+
+
+def collect_crystal(game, crystal):
+    crystal['alive'] = False
+
+
+def hit_boss_pillar(game, pillar, dmg):
+    pass
+
+def player_dash(game):
+    player = game['player']
+    if player['dash_timer'] > 0.0 or player['dash_cd'] > 0.0 or game['rewinding']:
+        return
+    if math.hypot(player['vx'], player['vy']) > 20.0:
+        spd = math.hypot(player['vx'], player['vy'])
+        dx, dy = player['vx'] / spd, player['vy'] / spd
+        player['angle'] = math.degrees(math.atan2(-dx, dy)) % 360.0
+    else:
+        rad = math.radians(player['angle'])
+        dx, dy = -math.sin(rad), math.cos(rad)
+    player['dash_dx'], player['dash_dy'] = dx, dy
+    player['dash_timer'], player['dash_cd'], player['afterimage_acc'] = DASH_DURATION, DASH_COOLDOWN, 0.0
+    game['fov_kick'] = 7.0
+    spawn_particles(game, player['x'], player['y'], 22.0, (0.32, 0.92, 0.96), 7, 160.0, 5.0)
+
+
+# player movement, dash, boomerang discs, and transient effects
+def update_player_combat(game, dt):
+    player = game['player']
+    for key in ('invuln_timer', 'dash_cd', 'slash_cd', 'slash_anim', 'disc_cd', 'swap_cd'):
+        player[key] = max(0.0, player[key] - dt)
+    if player['combo_timer'] > 0.0:
+        player['combo_timer'] -= dt
+        if player['combo_timer'] <= 0.0:
+            player['combo_step'] = 0
+    player['clone_charges'] = min(float(MAX_CLONES), player['clone_charges'] + dt * 0.15)
+
+    # camera-relative 8-way movement
+    hold = game['key_hold']
+    for key in ('w', 'a', 's', 'd'):
+        hold[key] = max(0.0, hold[key] - dt)
+    fwd, right, _ = camera_basis(game['cam_eye'], game['cam_target'])
+    fwd_len = math.hypot(fwd[0], fwd[1])
+    cfx, cfy = (fwd[0] / fwd_len, fwd[1] / fwd_len) if fwd_len > 1e-4 else (0.0, 1.0)
+    move_fwd = (1.0 if hold['w'] > 0.0 else 0.0) - (1.0 if hold['s'] > 0.0 else 0.0)
+    move_right = (1.0 if hold['d'] > 0.0 else 0.0) - (1.0 if hold['a'] > 0.0 else 0.0)
+    mx, my = cfx * move_fwd + right[0] * move_right, cfy * move_fwd + right[1] * move_right
+    move_len = math.hypot(mx, my)
+    if move_len > 1e-4:
+        mx, my = mx / move_len, my / move_len
+
+    # apply knockback, dash, or normal acceleration
+    if player['knock_timer'] > 0.0:
+        step = min(player['knock_timer'], dt)
+        player['knock_timer'] -= step
+        player['x'], player['y'] = move_circle(game, player['x'], player['y'], player['knock_vx'] * step, player['knock_vy'] * step, PLAYER_RADIUS)
+    elif player['dash_timer'] > 0.0:
+        step = min(player['dash_timer'], dt)
+        player['dash_timer'] -= step
+        player['x'], player['y'] = move_circle(game, player['x'], player['y'], player['dash_dx'] * DASH_SPEED * step, player['dash_dy'] * DASH_SPEED * step, PLAYER_RADIUS)
+        player['walk_phase'] += dt * 20.0
+        player['afterimage_acc'] += step
+        if player['afterimage_acc'] >= 0.04:
+            player['afterimage_acc'] = 0.0
+            game['afterimages'].append({'x': player['x'], 'y': player['y'], 'angle': player['angle'], 'life': 0.22, 'max_life': 0.22})
+        if game['upgrades'].get('shock_dash', 0) > 0:
+            for enemy in game['enemies']:
+                if enemy['alive'] and enemy['shock_cd'] <= 0.0 and math.hypot(enemy['x'] - player['x'], enemy['y'] - player['y']) < enemy['radius'] + 52.0:
+                    enemy['shock_cd'] = 0.45
+                    enemy['stun_timer'] = max(enemy['stun_timer'], 0.9)
+                    hit_enemy(game, enemy, 24.0, player['x'], player['y'], 260.0, tag='STUNNED!')
+    else:
+        blend = min(1.0, dt * (20.0 if move_len > 0.0 else 16.0))
+        player['vx'] += (mx * PLAYER_SPEED - player['vx']) * blend
+        player['vy'] += (my * PLAYER_SPEED - player['vy']) * blend
+        spd = math.hypot(player['vx'], player['vy'])
+        if spd > 6.0:
+            player['x'], player['y'] = move_circle(game, player['x'], player['y'], player['vx'] * dt, player['vy'] * dt, PLAYER_RADIUS)
+            player['walk_phase'] += dt * (spd / 25.0)
+            if player['slash_anim'] <= 0.0:
+                player['angle'] = lerp_angle(player['angle'], math.degrees(math.atan2(-player['vx'], player['vy'])) % 360.0, min(1.0, dt * 18.0))
+        else:
+            player['vx'], player['vy'] = 0.0, 0.0
+
+    # boomerang throwing discs bounce off walls and return to the player
+    boxes = get_solid_boxes(game)
+    disc_dmg = DISC_DAMAGE * (1.0 + 0.35 * game['upgrades'].get('strong_sword', 0))
+    kept_discs = []
+    for disc in game['discs']:
+        disc['life'] -= dt
+        if disc['life'] <= 0.0:
+            continue
+        if disc['returning']:
+            dx, dy = player['x'] - disc['x'], player['y'] - disc['y']
+            dist = math.hypot(dx, dy)
+            if dist < 32.0:
+                if not disc['from_clone']:
+                    player['disc_cd'] = min(player['disc_cd'], 0.14)
+                continue
+            disc['dx'], disc['dy'] = dx / dist, dy / dist
+        nx, ny = disc['x'] + disc['dx'] * DISC_SPEED * dt, disc['y'] + disc['dy'] * DISC_SPEED * dt
+        disc['dist'] += DISC_SPEED * dt
+        hit_wall = abs(nx) > ARENA_HALF - 16.0 or abs(ny) > ARENA_HALF - 16.0 or any(segment_box_hit(disc['x'], disc['y'], nx, ny, box) is not None for box in boxes)
+        if hit_wall and not disc['returning']:
+            disc['returning'] = True
+            disc['hits'].clear()
+            spawn_particles(game, disc['x'], disc['y'], 42.0, (0.98, 0.84, 0.28), 6, 160.0, 4.5)
+        else:
+            disc['x'], disc['y'] = nx, ny
+        if not disc['returning'] and disc['dist'] >= DISC_MAX_DIST:
+            disc['returning'] = True
+            disc['hits'].clear()
+
+        for enemy in game['enemies']:
+            if enemy['alive'] and id(enemy) not in disc['hits'] and math.hypot(enemy['x'] - disc['x'], enemy['y'] - disc['y']) < enemy['radius'] + 22.0:
+                disc['hits'].add(id(enemy))
+                hit_enemy(game, enemy, disc_dmg, disc['x'] - disc['dx'] * 24.0, disc['y'] - disc['dy'] * 24.0, 170.0, from_clone=disc['from_clone'])
+        for crystal in game['crystals']:
+            if crystal['alive'] and id(crystal) not in disc['hits'] and math.hypot(crystal['x'] - disc['x'], crystal['y'] - disc['y']) < 34.0:
+                disc['hits'].add(id(crystal))
+                collect_crystal(game, crystal)
+        for pillar in game['boss_pillars']:
+            if pillar['alive'] and id(pillar) not in disc['hits'] and math.hypot(pillar['x'] - disc['x'], pillar['y'] - disc['y']) < 34.0:
+                disc['hits'].add(id(pillar))
+                hit_boss_pillar(game, pillar, disc_dmg)
+        kept_discs.append(disc)
+    game['discs'] = kept_discs
+
+    # fade slashes, dash afterimages, floating popups, and bouncing particles
+    game['slashes'] = [item for item in game['slashes'] if _tick_life(item, dt)]
+    game['afterimages'] = [item for item in game['afterimages'] if _tick_life(item, dt)]
+    kept_popups = []
+    for pop in game['popups']:
+        pop['life'] -= dt
+        pop['z'] += dt * 40.0
+        if pop['life'] > 0.0:
+            kept_popups.append(pop)
+    game['popups'] = kept_popups
+
+    kept_pts = []
+    for pt in game['particles']:
+        pt['life'] -= dt
+        if pt['life'] <= 0.0:
+            continue
+        pt['x'] += pt['vx'] * dt
+        pt['y'] += pt['vy'] * dt
+        pt['z'] += pt['vz'] * dt
+        pt['vz'] -= 420.0 * dt
+        if pt['z'] < 3.0:
+            pt['z'] = 3.0
+            pt['vz'] *= -0.35
+            pt['vx'] *= 0.65
+            pt['vy'] *= 0.65
+        kept_pts.append(pt)
+    game['particles'] = kept_pts
+
+
+def _tick_life(item, dt):
+    item['life'] -= dt
+    return item['life'] > 0.0
+
+
+# articulated 3d explorer and clone model
+def queue_explorer(draw_queue, eye, fwd, x, y, ang, walk_phase, dashing, slash_anim, is_clone=False, hurt=False):
+    if is_clone:
+        cloak, trim, skin, blade, bright = (0.14, 0.78, 0.94), (0.58, 0.98, 1.00), (0.48, 0.96, 1.00), (0.40, 0.98, 1.00), True
+    elif hurt:
+        cloak, trim, skin, blade, bright = (1.00, 0.30, 0.24), (1.00, 0.78, 0.64), (1.00, 0.56, 0.44), (1.00, 0.92, 0.58), True
+    else:
+        cloak, trim, skin, blade, bright = (0.14, 0.22, 0.34), (0.94, 0.72, 0.24), (0.86, 0.68, 0.52), (0.98, 0.84, 0.30), False
+
+    # legs
+    swing, bob = math.sin(walk_phase) * 9.0, abs(math.sin(walk_phase)) * 3.0
+    for side, off in ((-7.0, swing), (7.0, -swing)):
+        px, py, pz = local_to_world(x, y, 0.0, ang, side, off * 0.6, 14.0)
+        add_draw_item(draw_queue, eye, fwd, 0, px, py, pz, (px, py, pz, 4.8, 5.2, 14.0, ang, scale_color(cloak, 0.78), bright))
+    # cloak torso and flowing scarf
+    add_draw_item(draw_queue, eye, fwd, 0, x, y, 42.0 + bob, (x, y, 42.0 + bob, 13.5, 9.5, 16.5, ang, cloak, bright))
+    sx, sy, sz = local_to_world(x, y, 0.0, ang, 0.0, -16.0 if not dashing else -24.0, 46.0 + bob)
+    add_draw_item(draw_queue, eye, fwd, 0, sx, sy, sz, (sx, sy, sz, 5.5, 10.0 if not dashing else 15.0, 4.5, ang, (0.90, 0.24, 0.20) if not is_clone else trim, bright))
+    # curved sword
+    bx, by, bz = local_to_world(x, y, 0.0, ang, 20.0, 17.0 if slash_anim > 0 else 8.0, 42.0 + bob)
+    add_draw_item(draw_queue, eye, fwd, 0, bx, by, bz, (bx, by, bz, 3.2, 22.0, 4.0, ang + (55.0 if slash_anim > 0 else -18.0), blade, True), -2.0)
+    # hood and face
+    add_draw_item(draw_queue, eye, fwd, 0, x, y, 66.0 + bob, (x, y, 66.0 + bob, 9.5, 9.5, 9.5, ang, cloak, bright))
+    fx, fy, fz = local_to_world(x, y, 0.0, ang, 0.0, 8.0, 65.0 + bob)
+    add_draw_item(draw_queue, eye, fwd, 0, fx, fy, fz, (fx, fy, fz, 6.2, 2.5, 4.2, ang, skin, is_clone), -1.0)
+
+
+# queue player, active clones, orbiting crystals, discs, slashes, and particles
+def queue_player_and_clones(game, draw_queue, eye, fwd):
+    elapsed, player = game['elapsed'], game['player']
+    for clone in game['clones']:
+        queue_explorer(draw_queue, eye, fwd, clone['x'], clone['y'], clone['angle'], clone['walk_phase'], clone['dashing'], clone['slash_anim'], is_clone=True)
+    hurt = player['invuln_timer'] > 0.0 and int(player['invuln_timer'] * 16.0) % 2 == 0
+    queue_explorer(draw_queue, eye, fwd, player['x'], player['y'], player['angle'], player['walk_phase'], player['dash_timer'] > 0.0, player['slash_anim'], hurt=hurt)
+
+    collected = [crystal for crystal in game['crystals'] if not crystal['alive']]
+    for idx, crystal in enumerate(collected):
+        ang = elapsed * (4.4 if len(collected) >= 3 else 2.8) + idx * (math.tau / len(collected))
+        ox = player['x'] + math.cos(ang) * 42.0
+        oy = player['y'] + math.sin(ang) * 42.0
+        oz = 56.0 + 5.0 * math.sin(elapsed * 6.0 + idx)
+        add_draw_item(draw_queue, eye, fwd, 1, ox, oy, oz, (ox, oy, oz, 7.5, 12.0, (elapsed * 180.0) % 360.0, crystal['color']), -4.0)
+
+    for disc in game['discs']:
+        col = (0.34, 0.98, 1.00) if disc['from_clone'] else (0.98, 0.82, 0.24)
+        spin = (elapsed * 700.0) % 360.0
+        add_draw_item(draw_queue, eye, fwd, 0, disc['x'], disc['y'], 42.0, (disc['x'], disc['y'], 42.0, 19.0, 5.5, 3.0, spin, col, True), -3.0)
+        add_draw_item(draw_queue, eye, fwd, 0, disc['x'], disc['y'], 42.0, (disc['x'], disc['y'], 42.0, 5.5, 19.0, 3.0, spin, col, True), -3.5)
+
+    for slash in game['slashes']:
+        frac = slash['life'] / slash['max_life']
+        rad = slash['reach'] * (0.70 + 0.30 * (1.0 - frac))
+        half_arc = math.radians(slash['arc'] * 0.5)
+        base_rad = math.radians(slash['angle'])
+        col = scale_color(slash['color'], 0.55 + 0.45 * frac)
+        for k in range(6):
+            ang = base_rad - half_arc + ((k + 0.5) / 6.0) * half_arc * 2.0
+            sx, sy = slash['x'] - math.sin(ang) * rad * 0.78, slash['y'] + math.cos(ang) * rad * 0.78
+            add_draw_item(draw_queue, eye, fwd, 0, sx, sy, 44.0, (sx, sy, 44.0, 17.0 * frac + 4.0, 6.0 * frac + 2.0, 4.0, math.degrees(ang), col, True), -8.0)
+
+    for ghost in game['afterimages']:
+        frac = ghost['life'] / ghost['max_life']
+        add_draw_item(draw_queue, eye, fwd, 0, ghost['x'], ghost['y'], 42.0, (ghost['x'], ghost['y'], 42.0, 10.0 * frac, 8.0 * frac, 22.0 * frac, ghost['angle'], scale_color((0.28, 0.92, 0.98), frac), True))
+
+    for pt in game['particles']:
+        frac = pt['life'] / pt['max_life']
+        sz = pt['size'] * (0.35 + 0.65 * frac)
+        add_draw_item(draw_queue, eye, fwd, 0, pt['x'], pt['y'], pt['z'], (pt['x'], pt['y'], pt['z'], sz, sz, sz, pt['yaw'], scale_color(pt['color'], 0.5 + 0.5 * frac), True), -5.0)
+
+
+
+# minimal playable loop before full enemy/ui systems are added
 game = {
-    'floor': 1, 'theme': THEMES[0], 'is_boss': False,
-    'elapsed': 0.0, 'sim_time': 0.0, 'cam_yaw': 0.0, 'cam_pitch': 56.0,
+    'mode': MODE_PLAY, 'floor': 1, 'theme': THEMES[0], 'is_boss': False,
+    'elapsed': 0.0, 'sim_time': 0.0, 'score': 0, 'best_score': 0, 'kills': 0,
+    'endless': False, 'game_over_reason': '',
+    'cam_mode': 0, 'cam_yaw': 0.0, 'cam_pitch': 56.0,
+    'cam_follow_x': 0.0, 'cam_follow_y': -340.0,
+    'cam_eye': (0.0, -760.0, 460.0), 'cam_target': (0.0, -340.0, 18.0), 'cam_fov': FOV_Y,
+    'trauma': 0.0, 'fov_kick': 0.0, 'hit_stop': 0.0,
+    'intro_timer': 0.0, 'intro_max': 2.0, 'intro_title': '', 'intro_sub': '', 'intro_color': (0.95, 0.77, 0.36),
+    'key_hold': {'w': 0.0, 'a': 0.0, 's': 0.0, 'd': 0.0},
+    'player': {
+        'x': 0.0, 'y': -340.0, 'vx': 0.0, 'vy': 0.0, 'angle': 0.0, 'walk_phase': 0.0,
+        'hp': MAX_HP, 'max_hp': MAX_HP, 'invuln_timer': 0.0,
+        'dash_timer': 0.0, 'dash_cd': 0.0, 'dash_dx': 0.0, 'dash_dy': 1.0, 'afterimage_acc': 0.0,
+        'slash_cd': 0.0, 'slash_anim': 0.0, 'combo_step': 0, 'combo_timer': 0.0,
+        'disc_cd': 0.0, 'swap_cd': 0.0,
+        'knock_vx': 0.0, 'knock_vy': 0.0, 'knock_timer': 0.0,
+        'clone_charges': float(MAX_CLONES), 'has_shield': False,
+    },
+    'history': [], 'history_acc': 0.0, 'pending_actions': [], 'clones': [],
+    'rewinding': False, 'rewind_timer': 0.0, 'rewind_path': [], 'rewind_clip': [],
+    'upgrades': {}, 'upgrade_choices': [],
     'walls': [], 'pillars': [], 'braziers': [], 'switches': [], 'doors': [],
     'spikes': [], 'crystals': [], 'boss_pillars': [], 'portal': None,
     'portal_active': False, 'spawn': (0.0, -340.0),
-    'enemies': [], 'shockwaves': [], 'clones': [], 'history': [],
-    'player': {'x': 0.0, 'y': -340.0},
-    'popups': [], 'particles': [],
+    'enemies': [], 'beams': [], 'orbs': [], 'shockwaves': [],
+    'discs': [], 'slashes': [], 'afterimages': [], 'popups': [], 'particles': [],
 }
 build_floor(game, 1)
-
-
-def _preview_eye():
-    yaw_rad = math.radians(game['cam_yaw'])
-    pitch_rad = math.radians(game['cam_pitch'])
-    horiz = 840.0 * math.cos(pitch_rad)
-    return (math.sin(yaw_rad) * horiz, -math.cos(yaw_rad) * horiz, 44.0 + 840.0 * math.sin(pitch_rad))
+game['player']['x'], game['player']['y'] = game['spawn']
+last_tick = time.perf_counter()
 
 
 def _on_key(key, x, y):
+    k = key.decode('ascii', errors='ignore').lower()
     if key == b'\x1b':
         glutLeaveMainLoop()
-    elif key == b'n':
-        build_floor(game, game['floor'] + 1)
+    elif k in game['key_hold']:
+        game['key_hold'][k] = 0.22
+    elif k == ' ':
+        player_dash(game)
+    elif k == 'c':
+        game['cam_mode'] = 1 - game['cam_mode']
+    elif k == 't' and 'trigger_rewind' in globals():
+        trigger_rewind(game)
+    elif k == 'q' and 'trigger_swap' in globals():
+        trigger_swap(game)
 
 
 def _on_special(key, x, y):
@@ -855,15 +1112,49 @@ def _on_special(key, x, y):
         game['cam_pitch'] = max(44.0, game['cam_pitch'] - 3.0)
 
 
+def _on_mouse(button, state, x, y):
+    if state != GLUT_DOWN:
+        return
+    if 'screen_to_floor' in globals():
+        wx, wy = screen_to_floor(game, x, y)
+        if button == GLUT_LEFT_BUTTON and 'player_slash' in globals():
+            player_slash(game, wx, wy)
+        elif button == GLUT_RIGHT_BUTTON and 'player_throw_disc' in globals():
+            player_throw_disc(game, wx, wy)
+
+
 def _on_idle():
-    game['elapsed'] += 0.016
-    game['sim_time'] += 0.016
+    global last_tick
+    now = time.perf_counter()
+    dt = min(0.05, max(0.001, now - last_tick))
+    last_tick = now
+    game['elapsed'] += dt
+    game['sim_time'] += dt
+    game['trauma'] = max(0.0, game['trauma'] - dt * 2.2)
+    game['fov_kick'] = max(0.0, game['fov_kick'] - dt * 16.0)
+    if 'update_rewind' in globals() and game['rewinding']:
+        update_rewind(game, dt)
+    else:
+        update_player_combat(game, dt)
+        if 'record_clone_frame' in globals():
+            record_clone_frame(game, dt)
+            update_clones(game, dt)
+        if 'update_world' in globals():
+            update_world(game, dt, lambda st: build_floor(st, st['floor'] + 1), damage_player if 'damage_player' in globals() else (lambda *a: False), lambda *a: None)
+    game['cam_follow_x'] += (game['player']['x'] - game['cam_follow_x']) * min(1.0, dt * 8.0)
+    game['cam_follow_y'] += (game['player']['y'] - game['cam_follow_y']) * min(1.0, dt * 8.0)
     glutPostRedisplay()
 
 
 def _on_display():
-    eye = _preview_eye()
-    target = (0.0, 0.0, 18.0)
+    yaw_rad = math.radians(game['cam_yaw'])
+    pitch_rad = math.radians(max(44.0, min(72.0, game['cam_pitch'])))
+    horiz = 745.0 * math.cos(pitch_rad)
+    fx, fy = game['cam_follow_x'], game['cam_follow_y']
+    eye = (fx + math.sin(yaw_rad) * horiz, fy - math.cos(yaw_rad) * horiz, 44.0 + 745.0 * math.sin(pitch_rad))
+    target = (fx, fy + 10.0, 18.0)
+    fov = FOV_Y + game['fov_kick']
+    game['cam_eye'], game['cam_target'], game['cam_fov'] = eye, target, fov
     fwd, _, _ = camera_basis(eye, target)
 
     glClearColor(0.06, 0.04, 0.08, 1.0)
@@ -872,7 +1163,7 @@ def _on_display():
 
     glMatrixMode(GL_PROJECTION)
     glLoadIdentity()
-    gluPerspective(FOV_Y, WINDOW_W / float(WINDOW_H), 2.0, 4200.0)
+    gluPerspective(fov, WINDOW_W / float(WINDOW_H), 2.0, 4200.0)
     glMatrixMode(GL_MODELVIEW)
     glLoadIdentity()
     gluLookAt(eye[0], eye[1], eye[2], target[0], target[1], target[2], 0.0, 0.0, 1.0)
@@ -880,6 +1171,7 @@ def _on_display():
     draw_sky_and_floor(game, eye)
     draw_queue = []
     queue_temple_world(game, draw_queue, eye, fwd)
+    queue_player_and_clones(game, draw_queue, eye, fwd)
     render_draw_queue(draw_queue, eye)
     glutSwapBuffers()
 
@@ -893,6 +1185,7 @@ def run_game():
     glutDisplayFunc(_on_display)
     glutKeyboardFunc(_on_key)
     glutSpecialFunc(_on_special)
+    glutMouseFunc(_on_mouse)
     glutIdleFunc(_on_idle)
     glutMainLoop()
 
