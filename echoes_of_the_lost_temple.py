@@ -1067,6 +1067,149 @@ def player_dash(game):
     spawn_particles(game, player['x'], player['y'], 22.0, (0.32, 0.92, 0.96), 7, 160.0, 5.0)
 
 
+# 5-second trail recording, time rewind, clone replay, and clone swap
+def record_clone_frame(game, dt, force=False):
+    if game['rewinding']:
+        return
+    game['record_acc'] += dt
+    actions = game['pending_actions']
+    if not force and game['record_acc'] < CLONE_RECORD_STEP and not actions:
+        return
+    game['record_acc'] = 0.0
+    player = game['player']
+    now = game['sim_time']
+    game['trail_buffer'].append({
+        't': now, 'x': player['x'], 'y': player['y'], 'angle': player['angle'],
+        'walk_phase': player['walk_phase'], 'dashing': player['dash_timer'] > 0.0, 'actions': list(actions),
+    })
+    actions.clear()
+    cutoff = now - CLONE_BUFFER_SEC
+    while len(game['trail_buffer']) > 2 and game['trail_buffer'][1]['t'] < cutoff:
+        game['trail_buffer'].pop(0)
+
+
+def sample_clip(frames, play_time):
+    if play_time <= 0.0:
+        f = frames[0]
+        return f['x'], f['y'], f['angle'], f['walk_phase'], f['dashing']
+    if play_time >= frames[-1]['t']:
+        f = frames[-1]
+        return f['x'], f['y'], f['angle'], 0.0, False
+    lo, hi = 0, len(frames) - 1
+    while lo + 1 < hi:
+        mid = (lo + hi) // 2
+        if frames[mid]['t'] <= play_time: lo = mid
+        else: hi = mid
+    f0, f1 = frames[lo], frames[hi]
+    u = (play_time - f0['t']) / max(1e-5, f1['t'] - f0['t'])
+    return (
+        f0['x'] + (f1['x'] - f0['x']) * u,
+        f0['y'] + (f1['y'] - f0['y']) * u,
+        lerp_angle(f0['angle'], f1['angle'], u),
+        f0['walk_phase'] + (f1['walk_phase'] - f0['walk_phase']) * u,
+        f0['dashing'] or f1['dashing'],
+    )
+
+
+def trigger_rewind(game):
+    player = game['player']
+    if game['rewinding'] or len(game['trail_buffer']) < 4:
+        return
+    if player['clone_charges'] < 1.0:
+        add_popup(game, 'NO CHARGE', (0.90, 0.36, 0.32))
+        return
+    player['clone_charges'] -= 1.0
+    record_clone_frame(game, 0.0, force=True)
+    t0 = game['trail_buffer'][0]['t']
+    game['rewind_frames'] = [
+        {'t': f['t'] - t0, 'x': f['x'], 'y': f['y'], 'angle': f['angle'], 'walk_phase': f['walk_phase'], 'dashing': f['dashing'], 'actions': list(f['actions'])}
+        for f in game['trail_buffer']
+    ]
+    game['rewinding'], game['rewind_timer'] = True, 0.0
+    game['fov_kick'] = -8.0
+    player['dash_timer'] = 0.0
+    player['invuln_timer'] = max(player['invuln_timer'], REWIND_DURATION + 0.35)
+    add_popup(game, 'CLONE!', (0.30, 0.90, 0.94))
+
+
+def update_rewind(game, dt):
+    game['rewind_timer'] += dt
+    prog = min(1.0, game['rewind_timer'] / REWIND_DURATION)
+    frames = game['rewind_frames']
+    player = game['player']
+    player['x'], player['y'], player['angle'], player['walk_phase'], _ = sample_clip(frames, frames[-1]['t'] * (1.0 - prog))
+    spawn_particles(game, player['x'], player['y'], 36.0, (0.28, 0.92, 0.96), 2, 100.0, 4.5)
+    if prog >= 1.0:
+        game['rewinding'] = False
+        game['clones'].append({
+            'frames': frames, 'play_time': 0.0, 'duration': max(0.3, frames[-1]['t']),
+            'hold_left': CLONE_HOLD_SEC, 'next_action': 0,
+            'x': frames[0]['x'], 'y': frames[0]['y'], 'angle': frames[0]['angle'],
+            'walk_phase': 0.0, 'dashing': False, 'slash_anim': 0.0, 'offset_x': 0.0, 'offset_y': 0.0,
+        })
+        if len(game['clones']) > MAX_CLONES:
+            game['clones'].pop(0)
+        game['trail_buffer'] = []
+        record_clone_frame(game, 0.0, force=True)
+        spawn_particles(game, player['x'], player['y'], 40.0, (0.34, 0.96, 0.98), 12, 220.0)
+
+
+def update_clones(game, dt):
+    active_clones = []
+    for clone in game['clones']:
+        clone['play_time'] += dt
+        clone['slash_anim'] = max(0.0, clone['slash_anim'] - dt)
+        frames = clone['frames']
+        while clone['next_action'] < len(frames) and frames[clone['next_action']]['t'] <= clone['play_time']:
+            frame = frames[clone['next_action']]
+            clone['next_action'] += 1
+            for kind, ang, arg in frame['actions']:
+                if kind == 'slash':
+                    clone['slash_anim'] = 0.16
+                    perform_slash(game, frame['x'] + clone['offset_x'], frame['y'] + clone['offset_y'], ang, arg, from_clone=True)
+                elif kind == 'disc':
+                    spawn_disc(game, frame['x'] + clone['offset_x'], frame['y'] + clone['offset_y'], ang, from_clone=True)
+
+        sx, sy, clone['angle'], clone['walk_phase'], clone['dashing'] = sample_clip(frames, clone['play_time'])
+        clone['x'], clone['y'] = sx + clone['offset_x'], sy + clone['offset_y']
+
+        if clone['play_time'] >= clone['duration']:
+            clone['hold_left'] -= dt
+            if clone['hold_left'] <= 0.0:
+                spawn_particles(game, clone['x'], clone['y'], 42.0, (0.28, 0.94, 0.98), 12, 220.0)
+                if game['upgrades'].get('clone_bomb', 0) > 0:
+                    game['shockwaves'].append({'x': clone['x'], 'y': clone['y'], 'radius': 18.0, 'max_radius': 170.0, 'speed': 440.0, 'color': (0.28, 0.94, 0.98), 'friendly': True})
+                    add_popup(game, 'CLONE BOMB!', (0.30, 0.94, 0.98), clone['x'], clone['y'], 96.0)
+                    for enemy in game['enemies']:
+                        if enemy['alive'] and math.hypot(enemy['x'] - clone['x'], enemy['y'] - clone['y']) < 170.0 + enemy['radius']:
+                            enemy['stun_timer'] = max(enemy['stun_timer'], 1.3)
+                            hit_enemy(game, enemy, 42.0, clone['x'], clone['y'], 320.0, from_clone=True)
+                continue
+        active_clones.append(clone)
+    game['clones'] = active_clones
+
+
+def trigger_swap(game):
+    player = game['player']
+    if game['rewinding'] or player['swap_cd'] > 0.0 or not game['clones']:
+        return
+    clone = game['clones'][-1]
+    px, py, cx, cy = player['x'], player['y'], clone['x'], clone['y']
+    player['x'], player['y'] = cx, cy
+    clone['offset_x'] += px - cx
+    clone['offset_y'] += py - cy
+    clone['x'], clone['y'] = px, py
+    player['swap_cd'], player['invuln_timer'] = SWAP_COOLDOWN, max(player['invuln_timer'], 0.35)
+    game['trauma'] = min(1.0, game['trauma'] + 0.3)
+    add_popup(game, 'SWAP!', (0.32, 0.94, 0.96))
+    for bx, by, is_clone in ((px, py, True), (cx, cy, False)):
+        spawn_particles(game, bx, by, 44.0, (0.32, 0.94, 0.98), 14, 240.0)
+        game['slashes'].append({'x': bx, 'y': by, 'angle': 0.0, 'reach': SWAP_RADIUS, 'arc': 350.0, 'color': (0.32, 0.94, 0.96), 'life': 0.16, 'max_life': 0.16})
+        for enemy in game['enemies']:
+            if enemy['alive'] and math.hypot(enemy['x'] - bx, enemy['y'] - by) <= SWAP_RADIUS + enemy['radius']:
+                hit_enemy(game, enemy, SWAP_DAMAGE, bx, by, 260.0, from_clone=is_clone)
+
+
 # player movement, dash, boomerang discs, and transient effects
 def update_player_combat(game, dt):
     player = game['player']
