@@ -587,6 +587,11 @@ def build_floor(game, floor_num):
 
 
 
+
+
+def collect_crystal(game, crystal):
+    crystal['alive'] = False
+
 # sky dome, floating arena island, lit floor tiles, and ground indicators
 def draw_sky_and_floor(game, eye):
     theme = game['theme']
@@ -815,17 +820,235 @@ def queue_temple_world(game, draw_queue, eye, fwd):
             add_draw_item(draw_queue, eye, fwd, 1, pillar['x'], pillar['y'], 88.0, (pillar['x'], pillar['y'], 88.0, 15.0, 24.0, (elapsed * 140.0) % 360.0, gem_col), -3.0)
 
 
+# project mouse coordinates onto the arena floor plane for aiming
+def screen_to_floor(game, mouse_x, mouse_y):
+    eye, target, fov = game['cam_eye'], game['cam_target'], game['cam_fov']
+    fwd, right, up = camera_basis(eye, target)
+    ndc_x = (2.0 * mouse_x / WINDOW_W) - 1.0
+    ndc_y = 1.0 - (2.0 * mouse_y / WINDOW_H)
+    tan_half = math.tan(math.radians(fov * 0.5))
+    aspect = WINDOW_W / WINDOW_H
+    rx = fwd[0] + right[0] * ndc_x * aspect * tan_half + up[0] * ndc_y * tan_half
+    ry = fwd[1] + right[1] * ndc_x * aspect * tan_half + up[1] * ndc_y * tan_half
+    rz = fwd[2] + right[2] * ndc_x * aspect * tan_half + up[2] * ndc_y * tan_half
+    player = game['player']
+    if rz >= -0.02:
+        return player['x'] + rx * 260.0, player['y'] + ry * 260.0
+    t = (24.0 - eye[2]) / rz
+    return max(-ARENA_HALF, min(ARENA_HALF, eye[0] + rx * t)), max(-ARENA_HALF, min(ARENA_HALF, eye[1] + ry * t))
+
+
+# player damage, shield block, and enemy hit logic
+def damage_player(game, amount, src_x, src_y, reason):
+    player = game['player']
+    if player['invuln_timer'] > 0.0 or player['dash_timer'] > 0.0 or game['rewinding'] or game['mode'] == MODE_GAME_OVER:
+        return False
+    if player['has_shield']:
+        player['has_shield'] = False
+        player['invuln_timer'] = 0.85
+        game['trauma'] = min(1.0, game['trauma'] + 0.3)
+        add_popup(game, 'SHIELDED!', (0.96, 0.80, 0.30))
+        spawn_particles(game, player['x'], player['y'], 46.0, (0.98, 0.84, 0.28), 14, 240.0)
+        return False
+
+    player['hp'] = max(0, player['hp'] - amount)
+    player['invuln_timer'] = INVULN_DURATION
+    game['trauma'] = min(1.0, game['trauma'] + 0.55)
+    dx, dy = player['x'] - src_x, player['y'] - src_y
+    dist = math.hypot(dx, dy)
+    dx, dy = (0.0, -1.0) if dist < 1e-4 else (dx / dist, dy / dist)
+    player['knock_vx'], player['knock_vy'], player['knock_timer'] = dx * 340.0, dy * 340.0, 0.16
+    spawn_particles(game, player['x'], player['y'], 46.0, (0.96, 0.24, 0.20), 14, 240.0)
+    if player['hp'] <= 0:
+        game['mode'] = MODE_GAME_OVER
+        game['game_over_reason'] = reason
+        game['best_score'] = max(game['best_score'], game['score'])
+    else:
+        add_popup(game, '-1 HP', (0.96, 0.28, 0.26))
+    return True
+
+
+def kill_enemy(game, enemy):
+    if not enemy['alive']:
+        return
+    enemy['alive'] = False
+    game['kills'] += 1
+    game['score'] += 800 if enemy['is_boss'] else 150
+    game['trauma'] = min(1.0, game['trauma'] + (0.7 if enemy['is_boss'] else 0.32))
+    game['player']['clone_charges'] = min(float(MAX_CLONES), game['player']['clone_charges'] + 0.35)
+    spawn_particles(game, enemy['x'], enemy['y'], 46.0, (0.98, 0.72, 0.24), 22 if enemy['is_boss'] else 12, 290.0, 8.0)
+    if enemy['is_boss']:
+        for pillar in game['boss_pillars']:
+            pillar['alive'] = False
+        add_popup(game, 'BOSS DEFEATED!', (0.98, 0.82, 0.34), enemy['x'], enemy['y'], 130.0)
+
 
 def hit_enemy(game, enemy, dmg, src_x, src_y, knock, from_clone=False, is_parry=False, tag=None):
-    pass
+    if not enemy['alive']:
+        return False
 
+    # golem front shield blocks frontal attacks; hitting from behind stuns for bonus damage
+    if enemy['kind'] == 'golem' and not is_parry and enemy['stun_timer'] <= 0.0:
+        to_attacker = angle_to(enemy['x'], enemy['y'], src_x, src_y)
+        if abs(angle_diff(enemy['angle'], to_attacker)) < 68.0:
+            spawn_particles(game, enemy['x'], enemy['y'], 52.0, (1.0, 0.86, 0.40), 7, 240.0, 5.0)
+            if not from_clone:
+                add_popup(game, 'BLOCKED', (0.96, 0.78, 0.32), enemy['x'], enemy['y'], 106.0)
+            return False
+        if abs(angle_diff(enemy['angle'], to_attacker)) > 110.0:
+            dmg *= 1.65
+            enemy['stun_timer'] = max(enemy['stun_timer'], 0.75)
+            tag = tag or 'BACK HIT!'
 
-def collect_crystal(game, crystal):
-    crystal['alive'] = False
+    # shielded boss takes reduced damage until all 3 pillars are broken
+    if enemy['is_boss'] and enemy['shielded']:
+        dmg *= 0.20
+        if not from_clone:
+            add_popup(game, 'SHIELDED', (0.34, 0.88, 0.94), enemy['x'], enemy['y'], 150.0)
+
+    # bonus damage when player and clone hit the same enemy back-to-back
+    combo_hit = False
+    if from_clone:
+        enemy['echo_mark'] = COMBO_WINDOW
+        if enemy['player_mark'] > 0.0:
+            combo_hit = True
+            enemy['player_mark'] = 0.0
+    else:
+        enemy['player_mark'] = COMBO_WINDOW
+        if enemy['echo_mark'] > 0.0:
+            combo_hit = True
+            enemy['echo_mark'] = 0.0
+
+    if combo_hit:
+        dmg *= COMBO_MULTIPLIER
+        game['trauma'] = min(1.0, game['trauma'] + 0.42)
+        game['score'] += 140
+        add_popup(game, f'COMBO {int(dmg)}!', (0.32, 0.92, 0.96), enemy['x'], enemy['y'], 108.0)
+        spawn_particles(game, enemy['x'], enemy['y'], 52.0, (0.28, 0.94, 0.98), 16, 300.0, 7.5)
+    elif tag:
+        add_popup(game, tag, (0.98, 0.82, 0.34), enemy['x'], enemy['y'], 102.0)
+
+    enemy['hp'] -= dmg
+    enemy['hit_flash'] = 0.13
+    if not from_clone:
+        game['player']['clone_charges'] = min(float(MAX_CLONES), game['player']['clone_charges'] + 0.12)
+    game['score'] += 30
+
+    # knockback scaled by enemy weight
+    dx, dy = enemy['x'] - src_x, enemy['y'] - src_y
+    dist = math.hypot(dx, dy)
+    if dist > 1e-4 and knock > 0.0:
+        resist = 0.20 if enemy['is_boss'] else (0.50 if enemy['kind'] == 'golem' else 1.0)
+        enemy['knock_vx'] = (dx / dist) * knock * resist
+        enemy['knock_vy'] = (dy / dist) * knock * resist
+        enemy['knock_timer'] = 0.16 if resist > 0.3 else 0.08
+    spawn_particles(game, enemy['x'], enemy['y'], 46.0, (1.0, 0.62, 0.22), 7, 200.0)
+    if enemy['hp'] <= 0.0:
+        kill_enemy(game, enemy)
+    return True
 
 
 def hit_boss_pillar(game, pillar, dmg):
-    pass
+    if not pillar['alive']:
+        return
+    pillar['hp'] -= dmg
+    pillar['hit_flash'] = 0.14
+    spawn_particles(game, pillar['x'], pillar['y'], 60.0, (0.98, 0.80, 0.22), 8, 220.0)
+    if pillar['hp'] <= 0.0:
+        pillar['alive'] = False
+        game['trauma'] = min(1.0, game['trauma'] + 0.38)
+        game['score'] += 200
+        spawn_particles(game, pillar['x'], pillar['y'], 60.0, (0.98, 0.84, 0.26), 18, 280.0, 7.5)
+        left = sum(1 for item in game['boss_pillars'] if item['alive'])
+        if left == 0:
+            for enemy in game['enemies']:
+                if enemy['is_boss']:
+                    enemy['shielded'] = False
+            add_popup(game, 'SHIELD BROKEN!', (0.98, 0.84, 0.30), pillar['x'], pillar['y'], 112.0)
+        else:
+            add_popup(game, f'{left} LEFT', (0.98, 0.82, 0.30), pillar['x'], pillar['y'], 106.0)
+
+
+# sword combo, fireball parry, throwing disc, and dash
+def perform_slash(game, ox, oy, ang, step, from_clone=False):
+    bonus = game['upgrades'].get('strong_sword', 0)
+    reach = SLASH_RANGES[step]
+    arc = SLASH_ARCS[step]
+    dmg = SLASH_DAMAGES[step] * (1.0 + 0.35 * bonus)
+    knock = SLASH_KNOCKBACK[step]
+    col = (0.28, 0.94, 0.98) if from_clone else ((1.00, 0.42, 0.16) if step == 2 else (0.98, 0.82, 0.28))
+    game['slashes'].append({'x': ox, 'y': oy, 'angle': ang, 'reach': reach, 'arc': arc, 'color': col, 'life': 0.15, 'max_life': 0.15})
+
+    # boomerang throwing discs bounce off walls and return to the player
+    boxes = get_solid_boxes(game)
+    half_arc = arc * 0.52
+    for enemy in game['enemies']:
+        if not enemy['alive']:
+            continue
+        dist = math.hypot(enemy['x'] - ox, enemy['y'] - oy)
+        if dist <= reach + enemy['radius'] and (abs(angle_diff(ang, angle_to(ox, oy, enemy['x'], enemy['y']))) <= half_arc or dist < enemy['radius'] + 24.0):
+            if has_line_of_sight(ox, oy, enemy['x'], enemy['y'], boxes):
+                hit_enemy(game, enemy, dmg, ox, oy, knock, from_clone=from_clone)
+
+    for crystal in game['crystals']:
+        if crystal['alive'] and math.hypot(crystal['x'] - ox, crystal['y'] - oy) <= reach + 24.0:
+            if abs(angle_diff(ang, angle_to(ox, oy, crystal['x'], crystal['y']))) <= half_arc + 12.0 and has_line_of_sight(ox, oy, crystal['x'], crystal['y'], boxes):
+                collect_crystal(game, crystal)
+
+    for pillar in game['boss_pillars']:
+        if pillar['alive'] and math.hypot(pillar['x'] - ox, pillar['y'] - oy) <= reach + 26.0:
+            if abs(angle_diff(ang, angle_to(ox, oy, pillar['x'], pillar['y']))) <= half_arc + 12.0 and has_line_of_sight(ox, oy, pillar['x'], pillar['y'], boxes):
+                hit_boss_pillar(game, pillar, dmg)
+
+    # parry incoming enemy fireballs back toward enemies
+    for orb in game['orbs']:
+        if not orb['parried'] and math.hypot(orb['x'] - ox, orb['y'] - oy) <= reach + orb['radius'] + 16.0:
+            orb['parried'] = True
+            rad = math.radians(ang)
+            spd = math.hypot(orb['vx'], orb['vy']) * 1.85
+            orb['vx'], orb['vy'], orb['life'] = -math.sin(rad) * spd, math.cos(rad) * spd, 2.5
+            game['trauma'] = min(1.0, game['trauma'] + 0.30)
+            game['score'] += 160
+            add_popup(game, 'PARRY!', (0.32, 0.94, 0.96), orb['x'], orb['y'], 82.0)
+            spawn_particles(game, orb['x'], orb['y'], 44.0, (0.34, 0.96, 0.96), 10, 240.0)
+
+
+def player_slash(game, target_x, target_y):
+    player = game['player']
+    if player['slash_cd'] > 0.0 or game['rewinding']:
+        return
+    ang = angle_to(player['x'], player['y'], target_x, target_y)
+    player['angle'] = ang
+    step = player['combo_step']
+    player['combo_step'] = (step + 1) % 3
+    player['combo_timer'] = 0.6
+    player['slash_cd'] = SLASH_COOLDOWNS[step]
+    player['slash_anim'] = 0.18
+    rad = math.radians(ang)
+    player['x'], player['y'] = move_circle(game, player['x'], player['y'], -math.sin(rad) * 52.0, math.cos(rad) * 52.0, PLAYER_RADIUS)
+    perform_slash(game, player['x'], player['y'], ang, step, from_clone=False)
+    game['pending_actions'].append(('slash', ang, step))
+
+
+def spawn_disc(game, ox, oy, ang, from_clone=False):
+    rad = math.radians(ang)
+    dx, dy = -math.sin(rad), math.cos(rad)
+    game['discs'].append({
+        'x': ox + dx * 22.0, 'y': oy + dy * 22.0, 'dx': dx, 'dy': dy,
+        'dist': 0.0, 'returning': False, 'from_clone': from_clone, 'hits': set(), 'life': 2.3,
+    })
+
+
+def player_throw_disc(game, target_x, target_y):
+    player = game['player']
+    if player['disc_cd'] > 0.0 or game['rewinding']:
+        return
+    ang = angle_to(player['x'], player['y'], target_x, target_y)
+    player['angle'] = ang
+    player['disc_cd'] = DISC_COOLDOWN
+    spawn_disc(game, player['x'], player['y'], ang, from_clone=False)
+    game['pending_actions'].append(('disc', ang, 0))
+
 
 def player_dash(game):
     player = game['player']
