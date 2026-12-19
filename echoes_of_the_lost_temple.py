@@ -1558,7 +1558,9 @@ def setup_enemies(game):
     floor = game['floor']
     game['enemies'], game['boss_pillars'], game['beams'], game['orbs'], game['shockwaves'] = [], [], [], [], []
     if game['is_boss']:
-        pass
+        boss_hp = 430.0 * (1.0 + 0.20 * max(0, floor // 3 - 1))
+        game['enemies'].append(make_enemy('boss', 0.0, 180.0, boss_hp, 46.0, is_boss=True))
+        return
 
     boxes = get_solid_boxes(game)
     hp_scale = 1.0 + (floor - 1) * 0.14
@@ -1629,7 +1631,54 @@ def update_enemies(game, dt):
         ang_target = angle_to(enemy['x'], enemy['y'], tx, ty)
 
         if enemy['is_boss']:
-            pass
+            # phase 2 triggers below 55% hp and raises 3 shield pillars
+            if not enemy['phase2'] and enemy['hp'] <= enemy['max_hp'] * 0.55:
+                enemy['phase2'] = True
+                game['boss_pillars'] = [
+                    {'x': px, 'y': py, 'hp': 48.0, 'alive': True, 'hit_flash': 0.0}
+                    for px, py in ((-330.0, -250.0), (330.0, -250.0), (0.0, 340.0))
+                ]
+                game['intro_timer'], game['intro_max'] = 2.2, 2.2
+                game['intro_title'], game['intro_sub'], game['intro_color'] = 'BOSS SHIELDED', 'BREAK THE 3 PILLARS', COL_GOLD
+            enemy['shielded'] = any(p['alive'] for p in game['boss_pillars'])
+
+            if enemy['beam_timer'] > 0.0:
+                enemy['beam_timer'] -= dt
+                enemy['beam_angle'] = (enemy['beam_angle'] + dt * 50.0) % 360.0
+                enemy['angle'] = enemy['beam_angle']
+                for offset in (-32.0, 32.0):
+                    rad = math.radians(enemy['beam_angle'] + offset)
+                    hx, hy = cast_ray(enemy['x'], enemy['y'], -math.sin(rad), math.cos(rad), boxes)
+                    game['beams'].append((enemy['x'], enemy['y'], hx, hy, 58.0, 6.2))
+                    if point_segment_dist(player['x'], player['y'], enemy['x'], enemy['y'], hx, hy) < PLAYER_RADIUS + 4.0:
+                        damage_player(game, 1, enemy['x'], enemy['y'], 'Hit by Montu Beams')
+                continue
+
+            if enemy['slam_timer'] > 0.0:
+                enemy['slam_timer'] -= dt
+                if enemy['slam_timer'] <= 0.0:
+                    game['shockwaves'].append({'x': enemy['x'], 'y': enemy['y'], 'radius': 36.0, 'max_radius': 410.0, 'speed': 380.0, 'color': (0.98, 0.28, 0.14), 'friendly': False})
+                    game['trauma'] = min(1.0, game['trauma'] + 0.45)
+                continue
+
+            enemy['angle'] = (enemy['angle'] + angle_diff(enemy['angle'], ang_target) * min(1.0, dt * 4.5)) % 360.0
+            if dist > 95.0:
+                enemy['x'], enemy['y'] = move_circle(game, enemy['x'], enemy['y'], ((tx - enemy['x']) / dist) * 108.0 * dt, ((ty - enemy['y']) / dist) * 108.0 * dt, enemy['radius'], boxes)
+                enemy['anim'] += dt * 5.0
+
+            enemy['attack_cd'] -= dt
+            if enemy['attack_cd'] <= 0.0:
+                roll = random.random()
+                if roll < 0.36:
+                    enemy['slam_timer'], enemy['attack_cd'] = 0.85, 2.4
+                elif roll < 0.70:
+                    for offset in (-30.0, -15.0, 0.0, 15.0, 30.0):
+                        spawn_fire_orb(game, enemy['x'], enemy['y'], ang_target + offset, 300.0)
+                    enemy['attack_cd'] = 2.1
+                else:
+                    enemy['beam_timer'], enemy['beam_angle'], enemy['attack_cd'] = 2.5, ang_target - 45.0, 2.6
+
+        elif enemy['kind'] == 'lancer':
             # chase player, telegraph a line, then dash forward
             if enemy['state'] == 'chase':
                 enemy['angle'] = (enemy['angle'] + angle_diff(enemy['angle'], ang_target) * min(1.0, dt * 8.0)) % 360.0
@@ -1755,6 +1804,21 @@ def queue_enemies(game, draw_queue, eye, fwd):
             add_draw_item(draw_queue, eye, fwd, 0, x, y, 26.0, (x, y, 26.0, 20.0, 20.0, 26.0, 0.0, col, flash))
             add_draw_item(draw_queue, eye, fwd, 0, x, y, 62.0, (x, y, 62.0, 14.0, 14.0, 14.0, ang, scale_color(col, 1.2), flash))
             add_draw_item(draw_queue, eye, fwd, 2, x, y, 82.0, (x, y, 82.0, 11.5, (1.0, 0.34, 0.14)), -2.0)
+        elif enemy['is_boss']:
+            armor = (1, 0.92, 0.85) if flash else (0.18, 0.15, 0.20)
+            for side in (-20.0, 20.0):
+                lx, ly, lz = local_to_world(x, y, 0.0, ang, side, 0.0, 24.0)
+                add_draw_item(draw_queue, eye, fwd, 0, lx, ly, lz, (lx, ly, lz, 12.0, 14.0, 24.0, ang, armor, flash))
+            add_draw_item(draw_queue, eye, fwd, 0, x, y, 74.0 + bob, (x, y, 74.0 + bob, 34.0, 22.0, 32.0, ang, armor, flash))
+            for side in (-42.0, 42.0):
+                px, py, pz = local_to_world(x, y, 0.0, ang, side, 0.0, 96.0 + bob)
+                add_draw_item(draw_queue, eye, fwd, 0, px, py, pz, (px, py, pz, 14.0, 18.0, 14.0, ang, COL_RED, flash))
+            add_draw_item(draw_queue, eye, fwd, 0, x, y, 120.0 + bob, (x, y, 120.0 + bob, 19.0, 18.0, 18.0, ang, armor, flash))
+            vx, vy, vz = local_to_world(x, y, 0.0, ang, 0.0, 19.0, 122.0 + bob)
+            add_draw_item(draw_queue, eye, fwd, 0, vx, vy, vz, (vx, vy, vz, 15.0, 3.0, 5.5, ang, (1.0, 0.18, 0.14), True), -2.0)
+            cx, cy, cz = local_to_world(x, y, 0.0, ang, 0.0, 22.0, 76.0 + bob)
+            add_draw_item(draw_queue, eye, fwd, 2, cx, cy, cz, (cx, cy, cz, 14.0, COL_TEAL if enemy['shielded'] else (1.0, 0.34, 0.14)), -3.0)
+
     for x1, y1, x2, y2, z, rad in game['beams']:
         add_draw_item(draw_queue, eye, fwd, 3, (x1 + x2) * 0.5, (y1 + y2) * 0.5, z, (x1, y1, z, x2, y2, z, rad, rad, (1.0, 0.18, 0.14)), -5.0)
     for orb in game['orbs']:
