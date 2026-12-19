@@ -1519,6 +1519,248 @@ def queue_player_and_clones(game, draw_queue, eye, fwd):
         add_draw_item(draw_queue, eye, fwd, 0, pt['x'], pt['y'], pt['z'], (pt['x'], pt['y'], pt['z'], sz, sz, sz, pt['yaw'], scale_color(pt['color'], 0.5 + 0.5 * frac), True), -5.0)
 
 
+# ui color palette and menu button regions
+COL_UMBER = (0.11, 0.08, 0.07)
+COL_SAND = (0.18, 0.13, 0.10)
+COL_SAND_HI = (0.27, 0.20, 0.15)
+COL_GOLD = (0.95, 0.77, 0.36)
+COL_GOLD_DIM = (0.62, 0.45, 0.24)
+COL_TERRA = (0.78, 0.42, 0.24)
+COL_IVORY = (0.95, 0.90, 0.80)
+COL_DUST = (0.68, 0.59, 0.50)
+COL_RED = (0.86, 0.24, 0.22)
+COL_RED_HI = (1.00, 0.48, 0.34)
+COL_TEAL = (0.30, 0.86, 0.88)
+COL_SHADOW = (0.04, 0.02, 0.02)
+
+TITLE_ITEMS = ('PLAY', 'CONTROLS', 'CREDITS', 'QUIT')
+PAUSE_ITEMS = ('RESUME', 'CONTROLS', 'RESTART', 'MAIN MENU')
+GAME_OVER_ITEMS = ('PLAY AGAIN', 'MAIN MENU')
+
+
+# enemy spawning and ai (lancers, shield golems, laser turrets, and montu)
+def make_enemy(kind, x, y, hp, radius, **extra):
+    enemy = {
+        'kind': kind, 'x': x, 'y': y, 'angle': 180.0, 'hp': hp, 'max_hp': hp, 'radius': radius,
+        'alive': True, 'is_boss': False, 'state': 'chase', 'timer': random.uniform(0.7, 1.5),
+        'windup_prog': 0.0, 'anim': 0.0, 'hit_flash': 0.0, 'stun_timer': 0.0,
+        'knock_vx': 0.0, 'knock_vy': 0.0, 'knock_timer': 0.0,
+        'echo_mark': 0.0, 'player_mark': 0.0, 'shock_cd': 0.0, 'spike_cd': 0.0,
+        'charge_dx': 0.0, 'charge_dy': -1.0,
+        'shielded': False, 'phase2': False, 'attack_cd': 1.4,
+        'beam_timer': 0.0, 'beam_angle': 180.0, 'slam_timer': 0.0,
+    }
+    enemy.update(extra)
+    return enemy
+
+
+def setup_enemies(game):
+    floor = game['floor']
+    game['enemies'], game['boss_pillars'], game['beams'], game['orbs'], game['shockwaves'] = [], [], [], [], []
+    if game['is_boss']:
+        pass
+
+    boxes = get_solid_boxes(game)
+    hp_scale = 1.0 + (floor - 1) * 0.14
+
+    def find_spot(min_y=-120.0):
+        for _ in range(25):
+            x, y = random.uniform(-410.0, 410.0), random.uniform(min_y, 350.0)
+            if math.hypot(x - game['spawn'][0], y - game['spawn'][1]) < 240.0:
+                continue
+            if all(not (bx1 - 38 <= x <= bx2 + 38 and by1 - 38 <= y <= by2 + 38) for bx1, by1, bx2, by2 in boxes):
+                return x, y
+        return random.uniform(-200.0, 200.0), 120.0
+
+    for _ in range(min(4, 1 + floor)):
+        x, y = find_spot()
+        game['enemies'].append(make_enemy('lancer', x, y, 54.0 * hp_scale, 20.0))
+    for _ in range(min(2, 1 + floor // 3)):
+        x, y = find_spot(-20.0)
+        game['enemies'].append(make_enemy('golem', x, y, 105.0 * hp_scale, 28.0))
+    if floor >= 2:
+        for idx, (tx, ty) in enumerate(((-360.0, -320.0), (360.0, -320.0))[:min(2, floor - 1)]):
+            game['enemies'].append(make_enemy('turret', tx, ty, 64.0 * hp_scale, 24.0, base_angle=320.0 if tx < 0 else 40.0, offset=idx * 2.1, orb_cd=2.6 + idx * 0.7))
+
+
+# enemies slightly prefer chasing nearby clones so players can flank them
+def pick_enemy_target(game, ex, ey):
+    player = game['player']
+    best_x, best_y = player['x'], player['y']
+    best_dist = math.hypot(best_x - ex, best_y - ey)
+    for clone in game['clones']:
+        dist = math.hypot(clone['x'] - ex, clone['y'] - ey) * 0.82
+        if dist < best_dist:
+            best_x, best_y, best_dist = clone['x'], clone['y'], dist
+    return best_x, best_y
+
+
+def spawn_fire_orb(game, ox, oy, ang, speed=280.0):
+    rad = math.radians(ang)
+    game['orbs'].append({
+        'x': ox - math.sin(rad) * 26.0, 'y': oy + math.cos(rad) * 26.0,
+        'vx': -math.sin(rad) * speed, 'vy': math.cos(rad) * speed,
+        'radius': 11.0, 'parried': False, 'life': 3.4,
+    })
+
+
+def update_enemies(game, dt):
+    player = game['player']
+    boxes = get_solid_boxes(game)
+    game['beams'] = []
+
+    for pillar in game['boss_pillars']:
+        pillar['hit_flash'] = max(0.0, pillar['hit_flash'] - dt)
+
+    for enemy in game['enemies']:
+        if not enemy['alive']:
+            continue
+        for key in ('hit_flash', 'stun_timer', 'echo_mark', 'player_mark', 'shock_cd', 'spike_cd'):
+            enemy[key] = max(0.0, enemy[key] - dt)
+        if enemy['knock_timer'] > 0.0:
+            step = min(enemy['knock_timer'], dt)
+            enemy['knock_timer'] -= step
+            enemy['x'], enemy['y'] = move_circle(game, enemy['x'], enemy['y'], enemy['knock_vx'] * step, enemy['knock_vy'] * step, enemy['radius'], boxes)
+        if enemy['stun_timer'] > 0.0:
+            continue
+
+        tx, ty = pick_enemy_target(game, enemy['x'], enemy['y'])
+        dist = math.hypot(tx - enemy['x'], ty - enemy['y'])
+        ang_target = angle_to(enemy['x'], enemy['y'], tx, ty)
+
+        if enemy['is_boss']:
+            pass
+            # chase player, telegraph a line, then dash forward
+            if enemy['state'] == 'chase':
+                enemy['angle'] = (enemy['angle'] + angle_diff(enemy['angle'], ang_target) * min(1.0, dt * 8.0)) % 360.0
+                if dist > 45.0:
+                    enemy['x'], enemy['y'] = move_circle(game, enemy['x'], enemy['y'], ((tx - enemy['x']) / dist) * 152.0 * dt, ((ty - enemy['y']) / dist) * 152.0 * dt, enemy['radius'], boxes)
+                    enemy['anim'] += dt * 8.0
+                enemy['timer'] -= dt
+                if dist < 265.0 and enemy['timer'] <= 0.0:
+                    enemy['state'], enemy['angle'], enemy['timer'] = 'windup', ang_target, 0.48
+                    rad = math.radians(ang_target)
+                    enemy['charge_dx'], enemy['charge_dy'] = -math.sin(rad), math.cos(rad)
+            elif enemy['state'] == 'windup':
+                enemy['timer'] -= dt
+                if enemy['timer'] <= 0.0:
+                    enemy['state'], enemy['timer'] = 'charge', 0.34
+            else:
+                enemy['timer'] -= dt
+                enemy['x'], enemy['y'] = move_circle(game, enemy['x'], enemy['y'], enemy['charge_dx'] * 520.0 * dt, enemy['charge_dy'] * 520.0 * dt, enemy['radius'], boxes)
+                if enemy['timer'] <= 0.0:
+                    enemy['state'], enemy['timer'] = 'chase', random.uniform(1.3, 2.0)
+
+        elif enemy['kind'] == 'golem':
+            # slow armored pursuer with heavy close-range ground slam
+            if enemy['state'] == 'windup':
+                enemy['timer'] -= dt
+                enemy['windup_prog'] = 1.0 - max(0.0, enemy['timer'] / 0.72)
+                if enemy['timer'] <= 0.0:
+                    enemy['state'], enemy['timer'] = 'chase', 2.0
+                    spawn_particles(game, enemy['x'], enemy['y'], 16.0, (1.0, 0.54, 0.16), 12, 220.0)
+                    if math.hypot(player['x'] - enemy['x'], player['y'] - enemy['y']) < 100.0:
+                        damage_player(game, 1, enemy['x'], enemy['y'], 'Crushed by a Shield Golem')
+            else:
+                enemy['angle'] = (enemy['angle'] + angle_diff(enemy['angle'], ang_target) * min(1.0, dt * 2.4)) % 360.0
+                if dist > 68.0:
+                    enemy['x'], enemy['y'] = move_circle(game, enemy['x'], enemy['y'], ((tx - enemy['x']) / dist) * 92.0 * dt, ((ty - enemy['y']) / dist) * 92.0 * dt, enemy['radius'], boxes)
+                    enemy['anim'] += dt * 4.5
+                enemy['timer'] -= dt
+                if dist < 112.0 and enemy['timer'] <= 0.0:
+                    enemy['state'], enemy['timer'], enemy['windup_prog'] = 'windup', 0.72, 0.0
+
+        elif enemy['kind'] == 'turret':
+            # periodic sweeping laser beam plus parryable fireballs
+            phase = (game['sim_time'] + enemy['offset']) % LASER_CYCLE
+            enemy['angle'] = (enemy['base_angle'] + math.sin(game['sim_time'] * 0.75) * 28.0) % 360.0
+            if phase >= 2.8:
+                rad = math.radians(enemy['angle'])
+                hx, hy = cast_ray(enemy['x'], enemy['y'], -math.sin(rad), math.cos(rad), boxes)
+                game['beams'].append((enemy['x'], enemy['y'], hx, hy, 46.0, 4.0))
+                if point_segment_dist(player['x'], player['y'], enemy['x'], enemy['y'], hx, hy) < PLAYER_RADIUS + 2.0:
+                    damage_player(game, 1, enemy['x'], enemy['y'], 'Hit by a Laser Turret')
+            enemy['orb_cd'] -= dt
+            if enemy['orb_cd'] <= 0.0:
+                enemy['orb_cd'] = 3.1
+                spawn_fire_orb(game, enemy['x'], enemy['y'], angle_to(enemy['x'], enemy['y'], player['x'], player['y']), 265.0)
+
+        if enemy['kind'] != 'turret' and math.hypot(player['x'] - enemy['x'], player['y'] - enemy['y']) < PLAYER_RADIUS + enemy['radius'] - 4.0:
+            damage_player(game, 1, enemy['x'], enemy['y'], 'Defeated by Montu' if enemy['is_boss'] else 'Defeated by a Guardian')
+
+    # update fireballs and parried reflections
+    kept_orbs = []
+    for orb in game['orbs']:
+        orb['life'] -= dt
+        if orb['life'] <= 0.0:
+            continue
+        nx, ny = orb['x'] + orb['vx'] * dt, orb['y'] + orb['vy'] * dt
+        if abs(nx) > ARENA_HALF - 14.0 or abs(ny) > ARENA_HALF - 14.0 or any(bx1 <= nx <= bx2 and by1 <= ny <= by2 for bx1, by1, bx2, by2 in boxes):
+            spawn_particles(game, orb['x'], orb['y'], 44.0, (1.0, 0.50, 0.16), 5, 140.0)
+            continue
+        orb['x'], orb['y'] = nx, ny
+        if orb['parried']:
+            hit = False
+            for enemy in game['enemies']:
+                if enemy['alive'] and math.hypot(enemy['x'] - nx, enemy['y'] - ny) < enemy['radius'] + orb['radius'] + 6.0:
+                    hit_enemy(game, enemy, 56.0, nx - orb['vx'], ny - orb['vy'], 300.0, is_parry=True, tag='PARRY!')
+                    hit = True
+                    break
+            if hit:
+                continue
+        elif math.hypot(player['x'] - nx, player['y'] - ny) < PLAYER_RADIUS + orb['radius'] - 2.0:
+            if damage_player(game, 1, nx, ny, 'Hit by a Fireball'):
+                continue
+        kept_orbs.append(orb)
+    game['orbs'] = kept_orbs
+
+    # expand shockwave rings from boss slams and clone bombs
+    kept_waves = []
+    for wave in game['shockwaves']:
+        wave['radius'] += wave['speed'] * dt
+        if wave['radius'] >= wave['max_radius']:
+            continue
+        if not wave['friendly'] and abs(math.hypot(player['x'] - wave['x'], player['y'] - wave['y']) - wave['radius']) < 17.0:
+            damage_player(game, 1, wave['x'], wave['y'], 'Hit by Boss Shockwave')
+        kept_waves.append(wave)
+    game['shockwaves'] = kept_waves
+
+
+# queue 3d enemy models, beams, and fireballs
+def queue_enemies(game, draw_queue, eye, fwd):
+    for enemy in game['enemies']:
+        if not enemy['alive']:
+            continue
+        x, y, ang = enemy['x'], enemy['y'], enemy['angle']
+        flash, stunned = enemy['hit_flash'] > 0.0, enemy['stun_timer'] > 0.0
+        bob = abs(math.sin(enemy['anim'])) * 4.0
+
+        if enemy['kind'] == 'lancer':
+            col = (1, 0.94, 0.85) if flash else ((0.35, 0.85, 1.0) if stunned else (0.72, 0.28, 0.20))
+            add_draw_item(draw_queue, eye, fwd, 0, x, y, 15.0, (x, y, 15.0, 9.0, 9.0, 15.0, ang, scale_color(col, 0.72), flash))
+            add_draw_item(draw_queue, eye, fwd, 0, x, y, 42.0 + bob, (x, y, 42.0 + bob, 13.0, 10.0, 16.0, ang, col, flash))
+            add_draw_item(draw_queue, eye, fwd, 0, x, y, 66.0 + bob, (x, y, 66.0 + bob, 8.5, 8.5, 8.5, ang, COL_GOLD, flash))
+            sx, sy, sz = local_to_world(x, y, 0.0, ang, 14.0, 28.0, 42.0 + bob)
+            add_draw_item(draw_queue, eye, fwd, 0, sx, sy, sz, (sx, sy, sz, 3.0, 26.0, 3.0, ang, (1.0, 0.56, 0.14) if enemy['state'] == 'windup' else COL_IVORY, True))
+        elif enemy['kind'] == 'golem':
+            col = (1, 0.94, 0.86) if flash else ((0.40, 0.82, 0.96) if stunned else (0.36, 0.34, 0.40))
+            add_draw_item(draw_queue, eye, fwd, 0, x, y, 52.0 + bob, (x, y, 52.0 + bob, 21.0, 15.0, 22.0, ang, col, flash))
+            add_draw_item(draw_queue, eye, fwd, 0, x, y, 83.0 + bob, (x, y, 83.0 + bob, 12.0, 12.0, 11.0, ang, scale_color(col, 0.85), flash))
+            shx, shy, shz = local_to_world(x, y, 0.0, ang, 0.0, 23.0, 48.0 + bob)
+            add_draw_item(draw_queue, eye, fwd, 0, shx, shy, shz, (shx, shy, shz, 26.0, 5.5, 30.0, ang, (0.86, 0.62, 0.22), flash))
+            cx, cy, cz = local_to_world(x, y, 0.0, ang, 0.0, -18.0, 54.0 + bob)
+            add_draw_item(draw_queue, eye, fwd, 2, cx, cy, cz, (cx, cy, cz, 10.5, (1.0, 0.68, 0.14)), -2.0)
+        elif enemy['kind'] == 'turret':
+            col = (1, 0.92, 0.84) if flash else (0.34, 0.30, 0.36)
+            add_draw_item(draw_queue, eye, fwd, 0, x, y, 26.0, (x, y, 26.0, 20.0, 20.0, 26.0, 0.0, col, flash))
+            add_draw_item(draw_queue, eye, fwd, 0, x, y, 62.0, (x, y, 62.0, 14.0, 14.0, 14.0, ang, scale_color(col, 1.2), flash))
+            add_draw_item(draw_queue, eye, fwd, 2, x, y, 82.0, (x, y, 82.0, 11.5, (1.0, 0.34, 0.14)), -2.0)
+    for x1, y1, x2, y2, z, rad in game['beams']:
+        add_draw_item(draw_queue, eye, fwd, 3, (x1 + x2) * 0.5, (y1 + y2) * 0.5, z, (x1, y1, z, x2, y2, z, rad, rad, (1.0, 0.18, 0.14)), -5.0)
+    for orb in game['orbs']:
+        add_draw_item(draw_queue, eye, fwd, 2, orb['x'], orb['y'], 44.0, (orb['x'], orb['y'], 44.0, orb['radius'], COL_TEAL if orb['parried'] else (1.0, 0.36, 0.14)), -3.0)
+
+
 
 # minimal playable loop before full enemy/ui systems are added
 game = {
@@ -1550,6 +1792,7 @@ game = {
     'discs': [], 'slashes': [], 'afterimages': [], 'popups': [], 'particles': [],
 }
 build_floor(game, 1)
+setup_enemies(game)
 game['player']['x'], game['player']['y'] = game['spawn']
 last_tick = time.perf_counter()
 
@@ -1608,8 +1851,8 @@ def _on_idle():
         if 'record_clone_frame' in globals():
             record_clone_frame(game, dt)
             update_clones(game, dt)
-        if 'update_world' in globals():
-            update_world(game, dt, lambda st: build_floor(st, st['floor'] + 1), damage_player if 'damage_player' in globals() else (lambda *a: False), lambda *a: None)
+        update_enemies(game, dt)
+        update_world(game, dt, lambda st: build_floor(st, st['floor'] + 1), damage_player, lambda st, e, d, t: hit_enemy(st, e, d, e['x'], e['y'], 0.0, is_parry=True, tag=t))
     game['cam_follow_x'] += (game['player']['x'] - game['cam_follow_x']) * min(1.0, dt * 8.0)
     game['cam_follow_y'] += (game['player']['y'] - game['cam_follow_y']) * min(1.0, dt * 8.0)
     glutPostRedisplay()
@@ -1641,6 +1884,7 @@ def _on_display():
     draw_queue = []
     queue_temple_world(game, draw_queue, eye, fwd)
     queue_player_and_clones(game, draw_queue, eye, fwd)
+    queue_enemies(game, draw_queue, eye, fwd)
     render_draw_queue(draw_queue, eye)
     glutSwapBuffers()
 
