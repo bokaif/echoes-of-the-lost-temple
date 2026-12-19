@@ -1825,6 +1825,26 @@ def queue_enemies(game, draw_queue, eye, fwd):
         add_draw_item(draw_queue, eye, fwd, 2, orb['x'], orb['y'], 44.0, (orb['x'], orb['y'], 44.0, orb['radius'], COL_TEAL if orb['parried'] else (1.0, 0.36, 0.14)), -3.0)
 
 
+# camera (title orbit, map overview, or smooth action follow)
+def get_camera(game):
+    elapsed = game['elapsed']
+    if game['mode'] in (MODE_TITLE, MODE_CREDITS) or (game['mode'] == MODE_CONTROLS and game['controls_return'] == MODE_TITLE):
+        return (math.sin(elapsed * 0.22) * 145.0, -830.0, 445.0), (0.0, 45.0, 40.0), FOV_Y
+
+    shake = game['trauma'] * game['trauma'] * 16.0
+    jx, jy = math.sin(elapsed * 38.0) * shake, math.sin(elapsed * 47.0 + 1.1) * shake
+    if game['cam_mode'] == 1:
+        yaw_rad, pitch_rad = math.radians(game['cam_yaw']), math.radians(76.0)
+        horiz = 1320.0 * math.cos(pitch_rad)
+        return (math.sin(yaw_rad) * horiz + jx, -25.0 - math.cos(yaw_rad) * horiz + jy, 1320.0 * math.sin(pitch_rad)), (0.0, -25.0, 0.0), FOV_Y
+
+    yaw_rad = math.radians(game['cam_yaw'])
+    pitch_rad = math.radians(max(44.0, min(72.0, game['cam_pitch'])))
+    horiz = 745.0 * math.cos(pitch_rad)
+    fx, fy = game['cam_follow_x'], game['cam_follow_y']
+    return (fx + math.sin(yaw_rad) * horiz + jx, fy - math.cos(yaw_rad) * horiz + jy, 44.0 + 745.0 * math.sin(pitch_rad)), (fx, fy + 10.0, 18.0), FOV_Y + game['fov_kick']
+
+
 
 # minimal playable loop before full enemy/ui systems are added
 game = {
@@ -1923,13 +1943,7 @@ def _on_idle():
 
 
 def _on_display():
-    yaw_rad = math.radians(game['cam_yaw'])
-    pitch_rad = math.radians(max(44.0, min(72.0, game['cam_pitch'])))
-    horiz = 745.0 * math.cos(pitch_rad)
-    fx, fy = game['cam_follow_x'], game['cam_follow_y']
-    eye = (fx + math.sin(yaw_rad) * horiz, fy - math.cos(yaw_rad) * horiz, 44.0 + 745.0 * math.sin(pitch_rad))
-    target = (fx, fy + 10.0, 18.0)
-    fov = FOV_Y + game['fov_kick']
+    eye, target, fov = get_camera(game)
     game['cam_eye'], game['cam_target'], game['cam_fov'] = eye, target, fov
     fwd, _, _ = camera_basis(eye, target)
 
