@@ -1536,6 +1536,104 @@ COL_SHADOW = (0.04, 0.02, 0.02)
 TITLE_ITEMS = ('PLAY', 'CONTROLS', 'CREDITS', 'QUIT')
 PAUSE_ITEMS = ('RESUME', 'CONTROLS', 'RESTART', 'MAIN MENU')
 GAME_OVER_ITEMS = ('PLAY AGAIN', 'MAIN MENU')
+VICTORY_ITEMS = ('ENDLESS MODE', 'MAIN MENU')
+PAUSE_BTN = (WINDOW_W - 60, WINDOW_H - 58, WINDOW_W - 22, WINDOW_H - 22)
+BACK_BTN = (WINDOW_W // 2 - 115, 58, WINDOW_W // 2 + 115, 104)
+
+# 5x7 geometric stroke font drawn with GL_QUADS
+FONT_STROKES = {
+    'A': [(0,0,1.2,7),(3.8,0,5,7),(0,5.8,5,7),(0,2.8,5,4)],
+    'B': [(0,0,1.2,7),(0,5.8,4.4,7),(0,3,4.4,4.1),(0,0,4.6,1.2),(3.6,3.8,4.8,6.2),(3.8,0.8,5,3.4)],
+    'C': [(0,0.6,1.2,6.4),(0.6,5.8,5,7),(0.6,0,5,1.2)],
+    'D': [(0,0,1.2,7),(0,5.8,4,7),(0,0,4,1.2),(3.8,0.8,5,6.2)],
+    'E': [(0,0,1.2,7),(0,5.8,4.8,7),(0,3,3.9,4.1),(0,0,4.8,1.2)],
+    'F': [(0,0,1.2,7),(0,5.8,4.8,7),(0,3.1,3.9,4.2)],
+    'G': [(0,0.6,1.2,6.4),(0.6,5.8,4.8,7),(0.6,0,5,1.2),(3.8,0,5,3.8),(2.5,2.8,5,3.9)],
+    'H': [(0,0,1.2,7),(3.8,0,5,7),(0,3,5,4.1)],
+    'I': [(1.2,0,2.4,7),(0.2,5.9,3.4,7),(0.2,0,3.4,1.1)],
+    'J': [(3.6,0.8,4.8,7),(1.2,5.9,4.8,7),(0.4,0,4.2,1.2),(0,0.6,1.2,2.4)],
+    'K': [(0,0,1.2,7),(1.2,3.1,2.6,4.2),(2.4,4.1,3.8,5.6),(3.6,5.5,5,7),(2.4,1.6,3.8,3.2),(3.6,0,5,1.7)],
+    'L': [(0,0,1.2,7),(0,0,4.6,1.2)],
+    'M': [(0,0,1.2,7),(4.8,0,6,7),(1.2,4.4,2.4,6.4),(2.4,2.8,3.6,4.8),(3.6,4.4,4.8,6.4)],
+    'N': [(0,0,1.2,7),(3.8,0,5,7),(1.2,4.2,2.5,6.4),(2.4,1.8,3.8,4.4)],
+    'O': [(0,0.6,1.2,6.4),(3.8,0.6,5,6.4),(0.6,5.8,4.4,7),(0.6,0,4.4,1.2)],
+    'P': [(0,0,1.2,7),(0,5.8,4.4,7),(0,3,4.4,4.1),(3.8,3.6,5,6.4)],
+    'Q': [(0,0.6,1.2,6.4),(3.8,0.6,5,6.4),(0.6,5.8,4.4,7),(0.6,0,4.4,1.2),(3,-0.6,5.2,1.8)],
+    'R': [(0,0,1.2,7),(0,5.8,4.4,7),(0,3,4.4,4.1),(3.8,3.6,5,6.4),(2.6,1.6,4,3.1),(3.6,0,5,1.7)],
+    'S': [(0.4,5.8,4.8,7),(0,3.6,1.2,6.4),(0.4,3,4.4,4.1),(3.6,0.6,4.8,3.4),(0,0,4.4,1.2)],
+    'T': [(0,5.8,5,7),(1.9,0,3.1,7)],
+    'U': [(0,0.6,1.2,7),(3.8,0.6,5,7),(0.6,0,4.4,1.2)],
+    'V': [(0,3.2,1.2,7),(3.8,3.2,5,7),(0.9,1.2,2.1,3.5),(2.9,1.2,4.1,3.5),(1.8,0,3.2,1.6)],
+    'W': [(0,0.6,1.2,7),(4.8,0.6,6,7),(1.2,0,2.4,2.8),(2.4,2.4,3.6,4.6),(3.6,0,4.8,2.8)],
+    'X': [(0,5.2,1.4,7),(3.6,5.2,5,7),(1.2,3.8,2.5,5.4),(2.5,3.8,3.8,5.4),(1.8,2.6,3.2,4.4),(1.2,1.4,2.5,3),(2.5,1.4,3.8,3),(0,0,1.4,1.8),(3.6,0,5,1.8)],
+    'Y': [(0,4.2,1.2,7),(3.8,4.2,5,7),(1.1,2.8,3.9,4.4),(1.9,0,3.1,3.4)],
+    'Z': [(0,5.8,4.8,7),(0,0,4.8,1.2),(3.1,4.2,4.6,5.8),(1.6,2.6,3.2,4.4),(0.2,1.2,1.8,2.8)],
+    '0': [(0,0.6,1.2,6.4),(3.6,0.6,4.8,6.4),(0.6,5.8,4.2,7),(0.6,0,4.2,1.2),(1.8,2.6,3,4.2)],
+    '1': [(1.5,0,2.7,7),(0.4,0,3.8,1.1),(0.5,5.2,2,6.4)],
+    '2': [(0.4,5.8,4.4,7),(3.6,3.6,4.8,6.4),(0.4,3,4.4,4.1),(0,0,1.2,3.4),(0,0,4.8,1.2)],
+    '3': [(0.2,5.8,4.4,7),(3.6,0.6,4.8,6.4),(1.2,3,4.4,4.1),(0.2,0,4.4,1.2)],
+    '4': [(0,3,1.2,7),(0,2.6,4.8,3.8),(3.4,0,4.6,7)],
+    '5': [(0,5.8,4.8,7),(0,3.4,1.2,7),(0,3.2,4.4,4.3),(3.6,0.6,4.8,3.6),(0,0,4.4,1.2)],
+    '6': [(0,0.6,1.2,6.4),(0.6,5.8,4.6,7),(0.6,3.2,4.4,4.3),(3.6,0.6,4.8,3.6),(0.6,0,4.4,1.2)],
+    '7': [(0,5.8,4.8,7),(3.3,3.8,4.6,6),(2.2,1.8,3.5,4),(1.2,0,2.5,2)],
+    '8': [(0,0.6,1.2,6.4),(3.6,0.6,4.8,6.4),(0.6,5.8,4.2,7),(0.6,3,4.2,4.1),(0.6,0,4.2,1.2)],
+    '9': [(3.6,0.6,4.8,6.4),(0,3.4,1.2,6.4),(0.6,5.8,4.2,7),(0.6,3.2,4.4,4.3),(0.4,0,4.2,1.2)],
+    ' ': [], '-': [(0.4,3,3.2,4.1)], '+': [(0.4,3,3.8,4.1),(1.6,1.4,2.6,5.6)], '.': [(0.5,0,1.7,1.2)],
+    '!': [(0.5,2.2,1.7,7),(0.5,0,1.7,1.2)], '/': [(0.2,0,1.4,2.4),(1.3,2.2,2.5,4.8),(2.4,4.6,3.6,7)],
+    '&': [(0.3,0.6,1.4,3.4),(0.6,3.8,1.7,6.4),(0.8,5.8,3.6,7),(0.8,3.2,3.8,4.2),(0.8,0,4,1.1),(2.8,3.8,3.8,6.4),(3.4,0,4.6,2.4)],
+    '%': [(0.2,4.8,1.8,6.6),(3,0.4,4.6,2.2),(0.4,0,1.5,2.2),(1.8,2.2,3,4.6),(3.2,4.6,4.4,7)],
+    '*': [(0.8,2.8,2.2,4.2)],
+}
+
+
+def char_width(ch):
+    if ch in ('M', 'W'): return 6.0
+    if ch == 'I': return 3.6
+    if ch in (' ', '-', '+'): return 3.2
+    if ch in ('.', '!', '*'): return 2.4
+    if ch == '/': return 3.8
+    return 5.0
+
+
+def draw_vector_text(x, y, text, scale=2.0, color=COL_IVORY, tracking=1.4, shadow=None, align='left'):
+    upper = text.upper()
+    total_w = sum((char_width(ch) + tracking) * scale for ch in upper) - tracking * scale if upper else 0.0
+    start_x = x - total_w * 0.5 if align == 'center' else (x - total_w if align == 'right' else x)
+    passes = [(start_x + max(1.5, scale * 0.8), y - max(1.5, scale * 0.8), shadow), (start_x, y, color)] if shadow else [(start_x, y, color)]
+    for px, py, col in passes:
+        glColor3f(*col)
+        cursor_x = px
+        for ch in upper:
+            for x1, y1, x2, y2 in FONT_STROKES.get(ch, ()):
+                glVertex3f(cursor_x + x1 * scale, py + y1 * scale, 0.0)
+                glVertex3f(cursor_x + x2 * scale, py + y1 * scale, 0.0)
+                glVertex3f(cursor_x + x2 * scale, py + y2 * scale, 0.0)
+                glVertex3f(cursor_x + x1 * scale, py + y2 * scale, 0.0)
+            cursor_x += (char_width(ch) + tracking) * scale
+
+
+# clickable menu button rectangles
+def title_rect(idx):
+    x1 = WINDOW_W * 0.5 - 430.0 + idx * 215.0 + 10.0
+    return (x1, 74.0, x1 + 195.0, 130.0)
+
+
+def pause_rect(idx):
+    cx = WINDOW_W * 0.5
+    top_y = 456.0 - idx * 62.0
+    return (cx - 150.0, top_y - 44.0, cx + 150.0, top_y)
+
+
+def end_rect(idx):
+    cx = WINDOW_W * 0.5
+    top_y = 282.0 - idx * 60.0
+    return (cx - 155.0, top_y - 44.0, cx + 155.0, top_y)
+
+
+def upgrade_rect(idx):
+    cx = WINDOW_W * 0.5
+    top_y = 472.0 - idx * 108.0
+    return (cx - 420.0, top_y - 84.0, cx + 420.0, top_y)
 
 
 # enemy spawning and ai (lancers, shield golems, laser turrets, and montu)
@@ -1845,141 +1943,551 @@ def get_camera(game):
     return (fx + math.sin(yaw_rad) * horiz + jx, fy - math.cos(yaw_rad) * horiz + jy, 44.0 + 745.0 * math.sin(pitch_rad)), (fx, fy + 10.0, 18.0), FOV_Y + game['fov_kick']
 
 
-
-# minimal playable loop before full enemy/ui systems are added
-game = {
-    'mode': MODE_PLAY, 'floor': 1, 'theme': THEMES[0], 'is_boss': False,
-    'elapsed': 0.0, 'sim_time': 0.0, 'score': 0, 'best_score': 0, 'kills': 0,
-    'endless': False, 'game_over_reason': '',
-    'cam_mode': 0, 'cam_yaw': 0.0, 'cam_pitch': 56.0,
-    'cam_follow_x': 0.0, 'cam_follow_y': -340.0,
-    'cam_eye': (0.0, -760.0, 460.0), 'cam_target': (0.0, -340.0, 18.0), 'cam_fov': FOV_Y,
-    'trauma': 0.0, 'fov_kick': 0.0, 'hit_stop': 0.0,
-    'intro_timer': 0.0, 'intro_max': 2.0, 'intro_title': '', 'intro_sub': '', 'intro_color': (0.95, 0.77, 0.36),
-    'key_hold': {'w': 0.0, 'a': 0.0, 's': 0.0, 'd': 0.0},
-    'player': {
-        'x': 0.0, 'y': -340.0, 'vx': 0.0, 'vy': 0.0, 'angle': 0.0, 'walk_phase': 0.0,
-        'hp': MAX_HP, 'max_hp': MAX_HP, 'invuln_timer': 0.0,
-        'dash_timer': 0.0, 'dash_cd': 0.0, 'dash_dx': 0.0, 'dash_dy': 1.0, 'afterimage_acc': 0.0,
-        'slash_cd': 0.0, 'slash_anim': 0.0, 'combo_step': 0, 'combo_timer': 0.0,
-        'disc_cd': 0.0, 'swap_cd': 0.0,
-        'knock_vx': 0.0, 'knock_vy': 0.0, 'knock_timer': 0.0,
-        'clone_charges': float(MAX_CLONES), 'has_shield': False,
-    },
-    'history': [], 'history_acc': 0.0, 'pending_actions': [], 'clones': [],
-    'rewinding': False, 'rewind_timer': 0.0, 'rewind_path': [], 'rewind_clip': [],
-    'upgrades': {}, 'upgrade_choices': [],
-    'walls': [], 'pillars': [], 'braziers': [], 'switches': [], 'doors': [],
-    'spikes': [], 'crystals': [], 'boss_pillars': [], 'portal': None,
-    'portal_active': False, 'spawn': (0.0, -340.0),
-    'enemies': [], 'beams': [], 'orbs': [], 'shockwaves': [],
-    'discs': [], 'slashes': [], 'afterimages': [], 'popups': [], 'particles': [],
-}
-build_floor(game, 1)
-setup_enemies(game)
-game['player']['x'], game['player']['y'] = game['spawn']
-last_tick = time.perf_counter()
+def _ui_quad(x1, y1, x2, y2, color):
+    glColor3f(*color); glVertex3f(x1, y1, 0); glVertex3f(x2, y1, 0); glVertex3f(x2, y2, 0); glVertex3f(x1, y2, 0)
 
 
-def _on_key(key, x, y):
-    k = key.decode('ascii', errors='ignore').lower()
-    if key == b'\x1b':
-        glutLeaveMainLoop()
-    elif k in game['key_hold']:
-        game['key_hold'][k] = 0.22
-    elif k == ' ':
-        player_dash(game)
-    elif k == 'c':
-        game['cam_mode'] = 1 - game['cam_mode']
-    elif k == 't' and 'trigger_rewind' in globals():
-        trigger_rewind(game)
-    elif k == 'q' and 'trigger_swap' in globals():
-        trigger_swap(game)
+def _ui_diamond(cx, cy, rx, ry, color):
+    glColor3f(*color); glVertex3f(cx, cy + ry, 0); glVertex3f(cx + rx, cy, 0); glVertex3f(cx, cy - ry, 0); glVertex3f(cx - rx, cy, 0)
 
 
-def _on_special(key, x, y):
-    if key == GLUT_KEY_LEFT:
-        game['cam_yaw'] -= 5.0
-    elif key == GLUT_KEY_RIGHT:
-        game['cam_yaw'] += 5.0
-    elif key == GLUT_KEY_UP:
-        game['cam_pitch'] = min(72.0, game['cam_pitch'] + 3.0)
-    elif key == GLUT_KEY_DOWN:
-        game['cam_pitch'] = max(44.0, game['cam_pitch'] - 3.0)
+def _ui_divider(cx, y, half_w, line_col=COL_GOLD_DIM, gem_col=COL_GOLD):
+    _ui_quad(cx - half_w, y - 1, cx - 14, y + 1, line_col)
+    _ui_quad(cx + 14, y - 1, cx + half_w, y + 1, line_col)
+    _ui_diamond(cx, y, 6.5, 6.5, gem_col)
 
 
-def _on_mouse(button, state, x, y):
+def to_roman(num):
+    out = ''
+    for val, sym in ((10, 'X'), (9, 'IX'), (5, 'V'), (4, 'IV'), (1, 'I')):
+        while num >= val:
+            out += sym
+            num -= val
+    return out
+
+
+# 2d menus and overlays
+def draw_ui(game):
+    mode = game['mode']
+    glMatrixMode(GL_PROJECTION); glPushMatrix(); glLoadIdentity(); gluOrtho2D(0, WINDOW_W, 0, WINDOW_H)
+    glMatrixMode(GL_MODELVIEW); glPushMatrix(); glLoadIdentity()
+    glBegin(GL_QUADS)
+
+    if mode == MODE_TITLE:
+        cx, sel = WINDOW_W * 0.5, game['menu_idx'] % len(TITLE_ITEMS)
+        _ui_quad(cx - 84, WINDOW_H - 73, cx - 24, WINDOW_H - 71, COL_GOLD_DIM)
+        _ui_quad(cx + 24, WINDOW_H - 73, cx + 84, WINDOW_H - 71, COL_GOLD_DIM)
+        _ui_diamond(cx, WINDOW_H - 72, 16, 16, COL_TERRA)
+        _ui_diamond(cx, WINDOW_H - 72, 10, 10, COL_GOLD)
+        _ui_diamond(cx, WINDOW_H - 72, 4.5, 4.5, COL_TEAL)
+        draw_vector_text(cx, WINDOW_H - 166, 'ECHOES', 8.0, COL_GOLD, 3.0, COL_SHADOW, 'center')
+        _ui_divider(cx, WINDOW_H - 184, 240, COL_GOLD_DIM, COL_TERRA)
+        draw_vector_text(cx, WINDOW_H - 220, 'OF THE LOST TEMPLE', 2.4, COL_IVORY, 3.2, COL_SHADOW, 'center')
+        _ui_quad(cx - 445, 68, cx + 445, 136, COL_UMBER)
+        _ui_quad(cx - 445, 134, cx + 445, 137, COL_GOLD_DIM)
+        _ui_quad(cx - 445, 67, cx + 445, 70, COL_TERRA)
+        for idx, label in enumerate(TITLE_ITEMS):
+            x1, y1, x2, y2 = title_rect(idx)
+            mx = (x1 + x2) * 0.5
+            if idx == sel:
+                _ui_quad(x1, y1, x2, y2, COL_SAND_HI); _ui_quad(x1, y1, x2, y1 + 2.5, COL_GOLD); _ui_diamond(mx, y2 + 4, 5.5, 5.5, COL_GOLD)
+                draw_vector_text(mx, y1 + 20, label, 2.1, COL_GOLD, 2.0, COL_SHADOW, 'center')
+            else:
+                draw_vector_text(mx, y1 + 20, label, 1.95, COL_IVORY, 1.8, COL_SHADOW, 'center')
+
+    elif mode == MODE_CREDITS:
+        cx = WINDOW_W * 0.5
+        _ui_quad(cx - 340, 44, cx + 340, WINDOW_H - 44, COL_UMBER)
+        _ui_quad(cx - 340, WINDOW_H - 47, cx + 340, WINDOW_H - 43, COL_GOLD)
+        _ui_quad(cx - 340, 43, cx + 340, 46, COL_TERRA)
+        draw_vector_text(cx, WINDOW_H - 124, 'CREDITS', 3.8, COL_GOLD, 3.0, COL_SHADOW, 'center')
+        _ui_divider(cx, WINDOW_H - 148, 200)
+        draw_vector_text(cx, WINDOW_H - 216, 'CREATED BY', 1.8, COL_DUST, 2.8, align='center')
+        for idx, name in enumerate(CREDITS):
+            y = WINDOW_H - 318 - idx * 82
+            draw_vector_text(cx, y, name, 2.7, COL_IVORY, 2.4, COL_SHADOW, 'center')
+            if idx < len(CREDITS) - 1:
+                _ui_diamond(cx, y - 34, 4, 4, COL_GOLD_DIM)
+        bx1, by1, bx2, by2 = BACK_BTN
+        _ui_quad(bx1, by1, bx2, by2, COL_SAND_HI); _ui_quad(bx1, by1, bx2, by1 + 2.5, COL_GOLD)
+        draw_vector_text((bx1 + bx2) * 0.5, by1 + 15, 'BACK', 2.1, COL_GOLD, 2.2, align='center')
+
+    elif mode == MODE_CONTROLS:
+        if game['controls_return'] == MODE_PAUSE:
+            _draw_hud(game)
+        cx = WINDOW_W * 0.5
+        _ui_quad(cx - 420, 44, cx + 420, WINDOW_H - 44, COL_UMBER)
+        _ui_quad(cx - 420, WINDOW_H - 47, cx + 420, WINDOW_H - 43, COL_GOLD)
+        _ui_quad(cx - 420, 43, cx + 420, 46, COL_TERRA)
+        draw_vector_text(cx, WINDOW_H - 114, 'CONTROLS', 3.6, COL_GOLD, 3.0, COL_SHADOW, 'center')
+        _ui_divider(cx, WINDOW_H - 136, 230)
+        rows = (
+            ('W A S D', 'MOVE'), ('L-CLICK', 'SWORD & PARRY'),
+            ('R-CLICK', 'THROW DISC'), ('SPACE', 'DASH'),
+            ('T', 'TIME CLONE'), ('Q', 'CLONE SWAP'),
+            ('C', 'MAP VIEW'), ('ESC / P', 'PAUSE'),
+        )
+        for idx, (key_lbl, action_lbl) in enumerate(rows):
+            bx, by = cx - 355 + (idx % 2) * 380, WINDOW_H - 222 - (idx // 2) * 72
+            _ui_quad(bx, by, bx + 132, by + 40, COL_SAND); _ui_quad(bx, by, bx + 132, by + 2.5, COL_GOLD_DIM)
+            draw_vector_text(bx + 66, by + 13, key_lbl, 1.7, COL_GOLD, 1.4, align='center')
+            draw_vector_text(bx + 152, by + 13, action_lbl, 1.85, COL_IVORY, 1.5)
+        _ui_divider(cx, 206, 290)
+        _ui_diamond(cx - 310, 164, 8, 10, CRYSTAL_COLORS[0])
+        draw_vector_text(cx - 286, 158, 'USE YOUR CLONE TO HOLD SWITCHES & GRAB CRYSTALS', 1.45, COL_IVORY, 1.3)
+        _ui_diamond(cx - 310, 130, 8, 10, COL_TEAL)
+        draw_vector_text(cx - 286, 124, 'HIT WITH YOUR CLONE FOR 2X COMBO DAMAGE', 1.45, COL_TEAL, 1.3)
+        bx1, by1, bx2, by2 = BACK_BTN
+        _ui_quad(bx1, by1, bx2, by2, COL_SAND_HI); _ui_quad(bx1, by1, bx2, by1 + 2.5, COL_GOLD)
+        draw_vector_text((bx1 + bx2) * 0.5, by1 + 15, 'BACK', 2.1, COL_GOLD, 2.2, align='center')
+
+    else:
+        _draw_hud(game)
+        cx = WINDOW_W * 0.5
+        if mode == MODE_PAUSE:
+            sel = game['menu_idx'] % len(PAUSE_ITEMS)
+            _ui_quad(cx - 220, 175, cx + 220, 585, COL_UMBER)
+            _ui_quad(cx - 220, 582, cx + 220, 586, COL_GOLD)
+            _ui_quad(cx - 220, 174, cx + 220, 177, COL_TERRA)
+            draw_vector_text(cx, 514, 'PAUSED', 3.5, COL_GOLD, 2.8, COL_SHADOW, 'center')
+            _ui_divider(cx, 492, 145)
+            for idx, label in enumerate(PAUSE_ITEMS):
+                x1, y1, x2, y2 = pause_rect(idx)
+                if idx == sel:
+                    _ui_quad(x1, y1, x2, y2, COL_SAND_HI); _ui_quad(x1, y1, x2, y1 + 2, COL_GOLD)
+                    draw_vector_text(cx, y1 + 14, label, 2.05, COL_GOLD, 2.0, align='center')
+                else:
+                    draw_vector_text(cx, y1 + 14, label, 1.9, COL_IVORY, 1.8, align='center')
+            items = VICTORY_ITEMS if won else GAME_OVER_ITEMS
+            sel = game['menu_idx'] % len(items)
+            _ui_quad(cx - 295, 145, cx + 295, 570, COL_UMBER)
+            _ui_quad(cx - 295, 567, cx + 295, 571, COL_GOLD if won else COL_RED)
+            _ui_quad(cx - 295, 144, cx + 295, 147, COL_TERRA)
+            draw_vector_text(cx, 492, 'VICTORY' if won else 'GAME OVER', 3.8, COL_GOLD if won else COL_RED, 3.0, COL_SHADOW, 'center')
+            _ui_divider(cx, 468, 185, COL_GOLD_DIM if won else (0.5, 0.2, 0.18), COL_GOLD if won else COL_RED)
+            sub = 'YOU CLEARED THE TEMPLE' if won else f"{to_roman(game['floor'])} * {game['theme']['name']}"
+            draw_vector_text(cx, 424, sub, 1.75, COL_IVORY, 1.8, align='center')
+            if not won and game['game_over_reason']:
+                draw_vector_text(cx, 394, game['game_over_reason'], 1.35, COL_DUST, 1.5, align='center')
+            draw_vector_text(cx, 352, f"SCORE  {game['score']}", 2.2, COL_GOLD, 2.0, align='center')
+            draw_vector_text(cx, 318, f"BEST  {game['best_score']}", 1.6, COL_DUST, 1.8, align='center')
+            for idx, label in enumerate(items):
+                x1, y1, x2, y2 = end_rect(idx)
+                if idx == sel:
+                    _ui_quad(x1, y1, x2, y2, COL_SAND_HI); _ui_quad(x1, y1, x2, y1 + 2, COL_GOLD)
+                    draw_vector_text(cx, y1 + 14, label, 2.0, COL_GOLD, 2.0, align='center')
+                else:
+                    draw_vector_text(cx, y1 + 14, label, 1.85, COL_IVORY, 1.8, align='center')
+
+    glEnd()
+    glPopMatrix(); glMatrixMode(GL_PROJECTION); glPopMatrix(); glMatrixMode(GL_MODELVIEW)
+
+
+# minimalist in-game hud (hearts, clone charges, crystals, score, banners, boss bar)
+def _draw_hud(game):
+    player, eye, target, fov = game['player'], game['cam_eye'], game['cam_target'], game['cam_fov']
+
+    # world-space health bars above damaged enemies
+    for enemy in game['enemies']:
+        if enemy['alive'] and not enemy['is_boss'] and enemy['hp'] < enemy['max_hp'] - 0.5:
+            pt = project_2d(enemy['x'], enemy['y'], 102.0, eye, target, fov)
+            if pt:
+                sx, sy = pt
+                ratio = max(0.0, enemy['hp'] / enemy['max_hp'])
+                _ui_quad(sx - 22, sy - 4, sx + 22, sy + 4, COL_UMBER)
+                _ui_quad(sx - 20, sy - 2.5, sx + 20, sy + 2.5, (0.24, 0.12, 0.12))
+                if ratio > 0.01:
+                    _ui_quad(sx - 20, sy - 2.5, sx - 20 + 40 * ratio, sy + 2.5, COL_RED)
+
+    # floating combat callouts
+    for pop in game['popups']:
+        pt = project_2d(pop['x'], pop['y'], pop['z'], eye, target, fov)
+        if pt:
+            frac = max(0.0, pop['life'] / pop['max_life'])
+            draw_vector_text(pt[0], pt[1], pop['text'], 1.75, scale_color(pop['color'], 0.45 + 0.55 * frac), 1.5, COL_SHADOW, 'center')
+
+    # health gems and shield indicator
+    for i in range(player['max_hp']):
+        hx, hy = 40.0 + i * 28.0, WINDOW_H - 38.0
+        _ui_diamond(hx + 1.5, hy - 1.5, 11, 12.5, COL_SHADOW)
+        if i < player['hp']:
+            _ui_diamond(hx, hy, 10, 11.5, COL_RED); _ui_diamond(hx - 2, hy + 3, 3.8, 4.5, COL_RED_HI)
+        else:
+            _ui_diamond(hx, hy, 9.5, 11, (0.28, 0.21, 0.19)); _ui_diamond(hx, hy, 6.8, 8.2, COL_UMBER)
+
+    if player['has_shield']:
+        sx = 40.0 + player['max_hp'] * 28.0 + 8.0
+        _ui_diamond(sx, WINDOW_H - 38.0, 10, 11.5, COL_GOLD); _ui_diamond(sx, WINDOW_H - 38.0, 5, 6.2, COL_UMBER)
+
+    # time clone charge segments
+    for i in range(MAX_CLONES):
+        x1, y1 = 30.0 + i * 54.0, WINDOW_H - 68.0
+        _ui_quad(x1 - 1.5, y1 - 1.5, x1 + 47.5, y1 + 8.5, COL_SHADOW)
+        _ui_quad(x1, y1, x1 + 46, y1 + 7, (0.16, 0.18, 0.20))
+        fill = max(0.0, min(1.0, player['clone_charges'] - i))
+        if fill > 0.01:
+            _ui_quad(x1, y1, x1 + 46 * fill, y1 + 7, COL_TEAL if fill >= 0.999 else (0.18, 0.48, 0.54))
+
+    # crystal counters and dash / swap cooldown bars
+    bar_x = 30.0
+    if game['crystals']:
+        for i in range(3):
+            gx, gy = 40.0 + i * 24.0, WINDOW_H - 92.0
+            got = i < game['crystals_collected'] or game['portal_open']
+            _ui_diamond(gx + 1.5, gy - 1.5, 8.5, 10.5, COL_SHADOW)
+            _ui_diamond(gx, gy, 8, 10, CRYSTAL_COLORS[i] if got else (0.30, 0.25, 0.23))
+            _ui_diamond(gx, gy, 3.5 if got else 5, 4.5 if got else 6.5, COL_IVORY if got else COL_UMBER)
+        bar_x = 124.0
+
+    dash_r = 1.0 if player['dash_cd'] <= 0 else max(0.0, 1.0 - player['dash_cd'] / 0.55)
+    swap_r = 1.0 if (player['swap_cd'] <= 0 and game['clones']) else (0.0 if not game['clones'] else max(0.0, 1.0 - player['swap_cd'] / 1.5))
+    _ui_quad(bar_x, WINDOW_H - 96, bar_x + 50, WINDOW_H - 91, COL_SHADOW)
+    _ui_quad(bar_x + 1, WINDOW_H - 95, bar_x + 1 + 48 * dash_r, WINDOW_H - 92, COL_GOLD if dash_r >= 0.99 else COL_GOLD_DIM)
+    _ui_quad(bar_x + 60, WINDOW_H - 96, bar_x + 110, WINDOW_H - 91, COL_SHADOW)
+    _ui_quad(bar_x + 61, WINDOW_H - 95, bar_x + 61 + 48 * swap_r, WINDOW_H - 92, COL_TEAL if swap_r >= 0.99 else (0.18, 0.32, 0.34))
+
+    # score and pause button
+    px1, py1, px2, py2 = PAUSE_BTN
+    for k in range(3):
+        ly = py1 + 9.0 + k * 9.0
+        _ui_quad(px1 + 7, ly - 1.5, px2 - 7, ly + 1.5, COL_SHADOW); _ui_quad(px1 + 6, ly - 1, px2 - 8, ly + 1.5, COL_IVORY)
+    draw_vector_text(px1 - 18, WINDOW_H - 46, f"{game['score']:05d}", 2.2, COL_IVORY, 1.8, COL_SHADOW, 'right')
+
+    # animated floor / event title banner
+    if game['mode'] == MODE_PLAY and game['intro_timer'] > 0.0 and game['intro_title']:
+        tot, rem = max(0.1, game['intro_max']), game['intro_timer']
+        age = tot - rem
+        in_t = min(1.0, age / 0.35)
+        out_t = min(1.0, rem / 0.35)
+        ease_in = 1.0 - (1.0 - in_t) ** 2
+        slide_out = (1.0 - out_t) ** 2
+        cx = WINDOW_W * 0.5
+        cy = WINDOW_H - 138.0 + (1.0 - ease_in) * 24.0 + slide_out * 185.0
+        line_w = 200.0 * ease_in * out_t
+        if line_w > 18.0:
+            _ui_divider(cx, cy - 10, line_w, COL_GOLD_DIM, game['intro_color'])
+        draw_vector_text(cx, cy + 4, game['intro_title'], 3.2, game['intro_color'], 2.4, COL_SHADOW, 'center')
+        if game['intro_sub']:
+            draw_vector_text(cx, cy - 34, game['intro_sub'], 1.55, COL_IVORY, 2.4, COL_SHADOW, 'center')
+
+    # bottom-center boss health bar
+    bosses = [enemy for enemy in game['enemies'] if enemy['is_boss'] and enemy['alive']]
+    if game['is_boss'] and bosses and game['mode'] not in (MODE_VICTORY, MODE_GAME_OVER):
+        boss = bosses[0]
+        ratio = max(0.0, boss['hp'] / boss['max_hp'])
+        cx, bar_w = WINDOW_W * 0.5, 540.0
+        _ui_quad(cx - bar_w * 0.5 - 3, 31, cx + bar_w * 0.5 + 3, 49, COL_UMBER)
+        _ui_quad(cx - bar_w * 0.5, 34, cx + bar_w * 0.5, 46, (0.24, 0.10, 0.09))
+        if ratio > 0.005:
+            _ui_quad(cx - bar_w * 0.5, 34, cx - bar_w * 0.5 + bar_w * ratio, 46, COL_RED)
+            _ui_quad(cx - bar_w * 0.5, 43, cx - bar_w * 0.5 + bar_w * ratio, 46, COL_RED_HI)
+        _ui_diamond(cx - bar_w * 0.5 - 4, 40, 6, 6, COL_GOLD); _ui_diamond(cx + bar_w * 0.5 + 4, 40, 6, 6, COL_GOLD)
+        pillars_left = sum(1 for pillar in game['boss_pillars'] if pillar['alive'])
+        title = f'MONTU  *  {pillars_left} PILLARS' if pillars_left > 0 else 'MONTU'
+        draw_vector_text(cx, 58, title, 2.05, COL_GOLD, 2.2, COL_SHADOW, 'center')
+
+
+game = {}
+_last_frame_time = 0.0
+
+
+def inside_rect(mx, my, rect):
+    return rect[0] <= mx <= rect[2] and rect[1] <= my <= rect[3]
+
+
+# game state and floor transitions
+def make_game_state():
+    return {
+        'mode': MODE_TITLE, 'controls_return': MODE_TITLE, 'menu_idx': 0, 'endless': False,
+        'floor': 1, 'theme': THEMES[0], 'is_boss': False,
+        'elapsed': 0.0, 'sim_time': 0.0, 'score': 0, 'best_score': game.get('best_score', 0), 'kills': 0,
+        'cam_mode': 0, 'cam_yaw': 0.0, 'cam_pitch': 56.0, 'cam_follow_x': 0.0, 'cam_follow_y': -360.0,
+        'cam_eye': (0.0, -760.0, 620.0), 'cam_target': (0.0, -340.0, 20.0), 'cam_fov': FOV_Y,
+        'trauma': 0.0, 'fov_kick': 0.0, 'key_hold': {'w': 0.0, 'a': 0.0, 's': 0.0, 'd': 0.0},
+        'player': {
+            'x': 0.0, 'y': -405.0, 'angle': 0.0, 'vx': 0.0, 'vy': 0.0, 'hp': MAX_HP, 'max_hp': MAX_HP,
+            'invuln_timer': 0.0, 'dash_timer': 0.0, 'dash_cd': 0.0, 'dash_dx': 0.0, 'dash_dy': 1.0,
+            'afterimage_acc': 0.0, 'combo_step': 0, 'combo_timer': 0.0,
+            'slash_cd': 0.0, 'slash_anim': 0.0, 'disc_cd': 0.0, 'swap_cd': 0.0,
+            'walk_phase': 0.0, 'clone_charges': float(MAX_CLONES), 'has_shield': False,
+            'knock_vx': 0.0, 'knock_vy': 0.0, 'knock_timer': 0.0,
+        },
+        'spawn': (0.0, -405.0), 'walls': [], 'wall_chunks': [], 'pillars': [], 'braziers': [], 'fireflies': [],
+        'vault_doors': [], 'crystals': [], 'crystals_collected': 0, 'spikes': [], 'portal_open': False, 'portal_amt': 0.0,
+        'enemies': [], 'boss_pillars': [], 'beams': [], 'orbs': [], 'shockwaves': [],
+        'discs': [], 'slashes': [], 'afterimages': [], 'particles': [], 'popups': [],
+        'trail_buffer': [], 'record_acc': 0.0, 'pending_actions': [], 'clones': [],
+        'rewinding': False, 'rewind_frames': [], 'rewind_timer': 0.0,
+        'upgrades': {}, 'upgrade_choices': [],
+        'intro_title': '', 'intro_sub': '', 'intro_timer': 0.0, 'intro_max': 2.2,
+        'intro_color': (0.95, 0.77, 0.36), 'game_over_reason': '',
+    }
+
+
+def start_floor(state, floor_num):
+    build_floor(state, floor_num)
+    setup_enemies(state)
+    player = state['player']
+    player['x'], player['y'] = state['spawn']
+    player['angle'], player['vx'], player['vy'] = 0.0, 0.0, 0.0
+    player['dash_timer'], player['knock_timer'], player['invuln_timer'] = 0.0, 0.0, 0.7
+    player['clone_charges'] = float(MAX_CLONES)
+    if state['upgrades'].get('shield', 0) > 0:
+        player['has_shield'] = True
+
+    state['cam_follow_x'], state['cam_follow_y'] = player['x'] * 0.78, player['y'] * 0.90
+    state['cam_eye'], state['cam_target'], state['cam_fov'] = get_camera(state)
+    state['trail_buffer'], state['pending_actions'], state['clones'], state['rewinding'] = [], [], [], False
+    state['discs'], state['slashes'], state['afterimages'], state['particles'], state['popups'] = [], [], [], [], []
+    record_clone_frame(state, 0.0, force=True)
+
+    if state['is_boss']:
+        state['intro_title'] = 'MONTU'
+        state['intro_sub'] = state['theme']['name'].upper()
+        state['intro_timer'], state['intro_max'] = 2.5, 2.5
+        state['intro_color'] = (0.94, 0.34, 0.24)
+    else:
+        state['intro_title'] = f"{to_roman(floor_num)} * {state['theme']['name'].upper()}"
+        state['intro_sub'] = state['theme']['region'].upper()
+        state['intro_timer'], state['intro_max'] = 2.1, 2.1
+        state['intro_color'] = (0.95, 0.77, 0.36)
+
+
+def start_run():
+    global game
+    best = game.get('best_score', 0)
+    game = make_game_state()
+    game['best_score'] = best
+    game['mode'] = MODE_PLAY
+    start_floor(game, 1)
+
+
+def init_title():
+    global game
+    best = game.get('best_score', 0)
+    game = make_game_state()
+    game['best_score'] = best
+    game['mode'] = MODE_TITLE
+    build_floor(game, 1)
+    setup_enemies(game)
+
+
+def on_portal_enter(state):
+    state['best_score'] = max(state['best_score'], state['score'])
+    start_floor(state, state['floor'] + 1)
+
+
+def on_next_floor(state):
+    start_floor(state, state['floor'] + 1)
+
+
+def on_enemy_hazard(state, enemy, dmg, tag):
+    hit_enemy(state, enemy, dmg, enemy['x'], enemy['y'], 0.0, is_parry=True, tag=tag)
+
+
+def select_title_option(idx):
+    choice = TITLE_ITEMS[idx % len(TITLE_ITEMS)]
+    if choice == 'PLAY': start_run()
+    elif choice == 'CONTROLS': game['controls_return'] = MODE_TITLE; game['mode'] = MODE_CONTROLS
+    elif choice == 'CREDITS': game['mode'] = MODE_CREDITS
+    else: raise SystemExit(0)
+
+
+def select_pause_option(idx):
+    choice = PAUSE_ITEMS[idx % len(PAUSE_ITEMS)]
+    if choice == 'RESUME': game['mode'] = MODE_PLAY
+    elif choice == 'CONTROLS': game['controls_return'] = MODE_PAUSE; game['mode'] = MODE_CONTROLS
+    elif choice == 'RESTART': start_run()
+    else: init_title()
+
+
+def select_end_option(idx, won=False):
+    items = VICTORY_ITEMS if won else GAME_OVER_ITEMS
+    choice = items[idx % len(items)]
+    if choice == 'ENDLESS MODE': open_upgrade_screen(game)
+    elif choice == 'PLAY AGAIN': start_run()
+    else: init_title()
+
+
+# main simulation tick
+def update_game(state, dt):
+    state['elapsed'] += dt
+    state['trauma'] = max(0.0, state['trauma'] - dt * 1.9)
+    state['fov_kick'] += (0.0 - state['fov_kick']) * min(1.0, dt * 10.0)
+    if state['mode'] != MODE_PLAY:
+        return
+
+    state['intro_timer'] = max(0.0, state['intro_timer'] - dt)
+    state['sim_time'] += dt
+    player = state['player']
+    state['cam_follow_x'] += (player['x'] * 0.78 - state['cam_follow_x']) * min(1.0, dt * 8.0)
+    state['cam_follow_y'] += (player['y'] * 0.90 - state['cam_follow_y']) * min(1.0, dt * 8.0)
+
+    if state['rewinding']:
+        update_rewind(state, dt)
+    else:
+        update_player_combat(state, dt)
+        record_clone_frame(state, dt)
+    update_clones(state, dt)
+    update_enemies(state, dt)
+    update_world(state, dt, on_portal_enter, damage_player, on_enemy_hazard)
+
+
+# keyboard, arrow key, and mouse input handlers
+def keyboard_listener(key, x, y):
+    key = key.lower()
+    mode = game['mode']
+
+    if mode == MODE_TITLE:
+        if key in (b'a', b'w'): game['menu_idx'] = (game['menu_idx'] - 1) % len(TITLE_ITEMS)
+        elif key in (b'd', b's'): game['menu_idx'] = (game['menu_idx'] + 1) % len(TITLE_ITEMS)
+        elif key in (b'\r', b'\n', b' '): select_title_option(game['menu_idx'])
+        elif key == b'\x1b': raise SystemExit(0)
+        return
+    if mode == MODE_CONTROLS:
+        if key in (b'\x1b', b'\r', b'\n', b' ', b'p'): game['mode'] = game['controls_return']
+        return
+    if mode == MODE_CREDITS:
+        if key in (b'\x1b', b'\r', b'\n', b' '): game['mode'] = MODE_TITLE
+        return
+    if mode == MODE_PAUSE:
+        if key in (b'\x1b', b'p'): game['mode'] = MODE_PLAY
+        elif key == b'w': game['menu_idx'] = (game['menu_idx'] - 1) % len(PAUSE_ITEMS)
+        elif key == b's': game['menu_idx'] = (game['menu_idx'] + 1) % len(PAUSE_ITEMS)
+        elif key in (b'\r', b'\n', b' '): select_pause_option(game['menu_idx'])
+        return
+    if mode == MODE_UPGRADE:
+        if key in (b'1', b'2', b'3'): pick_upgrade(game, int(key.decode('ascii')) - 1, on_next_floor)
+        return
+    if mode in (MODE_GAME_OVER, MODE_VICTORY):
+        won = (mode == MODE_VICTORY)
+        count = len(VICTORY_ITEMS if won else GAME_OVER_ITEMS)
+        if key == b'w': game['menu_idx'] = (game['menu_idx'] - 1) % count
+        elif key == b's': game['menu_idx'] = (game['menu_idx'] + 1) % count
+        elif key in (b'\r', b'\n', b' '): select_end_option(game['menu_idx'], won)
+        elif key == b'r': start_run()
+        return
+
+    if key in (b'\x1b', b'p'): game['menu_idx'] = 0; game['mode'] = MODE_PAUSE; return
+    if key == b'r': start_run(); return
+    if key == b'c': game['cam_mode'] = (game['cam_mode'] + 1) % 2; return
+
+    if key in (b'w', b'a', b's', b'd'):
+        ch = key.decode('ascii')
+        hold = game['key_hold']
+        hold[{'w': 's', 's': 'w', 'a': 'd', 'd': 'a'}[ch]] = 0.0
+        hold[ch] = 0.16 if hold[ch] > 0.0 else 0.26
+        # keep perpendicular key alive briefly so diagonal movement stays smooth
+        for perp in (('a', 'd') if ch in ('w', 's') else ('w', 's')):
+            if hold[perp] > 0.0:
+                hold[perp] = max(hold[perp], 0.24)
+    elif key == b' ': player_dash(game)
+    elif key == b't': trigger_rewind(game)
+    elif key == b'q': trigger_swap(game)
+
+
+def special_key_listener(key, x, y):
+    mode = game['mode']
+    if mode == MODE_TITLE:
+        if key in (GLUT_KEY_LEFT, GLUT_KEY_UP): game['menu_idx'] = (game['menu_idx'] - 1) % len(TITLE_ITEMS)
+        elif key in (GLUT_KEY_RIGHT, GLUT_KEY_DOWN): game['menu_idx'] = (game['menu_idx'] + 1) % len(TITLE_ITEMS)
+        return
+    if mode in (MODE_PAUSE, MODE_GAME_OVER, MODE_VICTORY):
+        count = len(PAUSE_ITEMS if mode == MODE_PAUSE else (VICTORY_ITEMS if mode == MODE_VICTORY else GAME_OVER_ITEMS))
+        if key == GLUT_KEY_UP: game['menu_idx'] = (game['menu_idx'] - 1) % count
+        elif key == GLUT_KEY_DOWN: game['menu_idx'] = (game['menu_idx'] + 1) % count
+        return
+
+    if key == GLUT_KEY_LEFT: game['cam_yaw'] = (game['cam_yaw'] - 7.0) % 360.0
+    elif key == GLUT_KEY_RIGHT: game['cam_yaw'] = (game['cam_yaw'] + 7.0) % 360.0
+    elif key == GLUT_KEY_UP: game['cam_pitch'] = min(72.0, game['cam_pitch'] + 3.0)
+    elif key == GLUT_KEY_DOWN: game['cam_pitch'] = max(44.0, game['cam_pitch'] - 3.0)
+
+
+def mouse_listener(button, state, x, y):
     if state != GLUT_DOWN:
         return
-    if 'screen_to_floor' in globals():
-        wx, wy = screen_to_floor(game, x, y)
-        if button == GLUT_LEFT_BUTTON and 'player_slash' in globals():
-            player_slash(game, wx, wy)
-        elif button == GLUT_RIGHT_BUTTON and 'player_throw_disc' in globals():
-            player_throw_disc(game, wx, wy)
+    mode, my = game['mode'], WINDOW_H - y
+
+    if button == GLUT_LEFT_BUTTON:
+        if mode == MODE_TITLE:
+            for idx in range(len(TITLE_ITEMS)):
+                if inside_rect(x, my, title_rect(idx)): game['menu_idx'] = idx; select_title_option(idx); return
+            return
+        if mode == MODE_CONTROLS and inside_rect(x, my, BACK_BTN): game['mode'] = game['controls_return']; return
+        if mode == MODE_CREDITS and inside_rect(x, my, BACK_BTN): game['mode'] = MODE_TITLE; return
+        if mode == MODE_PAUSE:
+            for idx in range(len(PAUSE_ITEMS)):
+                if inside_rect(x, my, pause_rect(idx)): game['menu_idx'] = idx; select_pause_option(idx); return
+            return
+        if mode == MODE_UPGRADE:
+            for idx in range(len(game['upgrade_choices'])):
+                if inside_rect(x, my, upgrade_rect(idx)): pick_upgrade(game, idx, on_next_floor); return
+            return
+        if mode in (MODE_GAME_OVER, MODE_VICTORY):
+            for idx in range(2):
+                if inside_rect(x, my, end_rect(idx)): game['menu_idx'] = idx; select_end_option(idx, mode == MODE_VICTORY); return
+            return
+        if mode == MODE_PLAY and inside_rect(x, my, PAUSE_BTN): game['menu_idx'] = 0; game['mode'] = MODE_PAUSE; return
+
+    if mode != MODE_PLAY:
+        return
+    wx, wy = screen_to_floor(game, x, y)
+    if button == GLUT_LEFT_BUTTON: player_slash(game, wx, wy)
+    elif button == GLUT_RIGHT_BUTTON: player_throw_disc(game, wx, wy)
 
 
-def _on_idle():
-    global last_tick
-    now = time.perf_counter()
-    dt = min(0.05, max(0.001, now - last_tick))
-    last_tick = now
-    game['elapsed'] += dt
-    game['sim_time'] += dt
-    game['trauma'] = max(0.0, game['trauma'] - dt * 2.2)
-    game['fov_kick'] = max(0.0, game['fov_kick'] - dt * 16.0)
-    if 'update_rewind' in globals() and game['rewinding']:
-        update_rewind(game, dt)
-    else:
-        update_player_combat(game, dt)
-        if 'record_clone_frame' in globals():
-            record_clone_frame(game, dt)
-            update_clones(game, dt)
-        update_enemies(game, dt)
-        update_world(game, dt, lambda st: build_floor(st, st['floor'] + 1), damage_player, lambda st, e, d, t: hit_enemy(st, e, d, e['x'], e['y'], 0.0, is_parry=True, tag=t))
-    game['cam_follow_x'] += (game['player']['x'] - game['cam_follow_x']) * min(1.0, dt * 8.0)
-    game['cam_follow_y'] += (game['player']['y'] - game['cam_follow_y']) * min(1.0, dt * 8.0)
-    glutPostRedisplay()
+# display and glut entry point
+def show_screen():
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT)
+    glLoadIdentity()
+    glViewport(0, 0, WINDOW_W, WINDOW_H)
 
-
-def _on_display():
     eye, target, fov = get_camera(game)
     game['cam_eye'], game['cam_target'], game['cam_fov'] = eye, target, fov
     fwd, _, _ = camera_basis(eye, target)
 
-    glClearColor(0.06, 0.04, 0.08, 1.0)
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT)
-    glViewport(0, 0, WINDOW_W, WINDOW_H)
-
-    glMatrixMode(GL_PROJECTION)
-    glLoadIdentity()
-    gluPerspective(fov, WINDOW_W / float(WINDOW_H), 2.0, 4200.0)
-    glMatrixMode(GL_MODELVIEW)
-    glLoadIdentity()
-    gluLookAt(eye[0], eye[1], eye[2], target[0], target[1], target[2], 0.0, 0.0, 1.0)
+    glMatrixMode(GL_PROJECTION); glLoadIdentity(); gluPerspective(fov, WINDOW_W / WINDOW_H, 2.0, 5000.0)
+    glMatrixMode(GL_MODELVIEW); glLoadIdentity(); gluLookAt(*eye, *target, 0.0, 0.0, 1.0)
 
     draw_sky_and_floor(game, eye)
     draw_queue = []
     queue_temple_world(game, draw_queue, eye, fwd)
-    queue_player_and_clones(game, draw_queue, eye, fwd)
     queue_enemies(game, draw_queue, eye, fwd)
+    queue_player_and_clones(game, draw_queue, eye, fwd)
     render_draw_queue(draw_queue, eye)
+    draw_ui(game)
+
     glutSwapBuffers()
+
+
+def idle():
+    global _last_frame_time
+    now = time.perf_counter()
+    if _last_frame_time == 0.0:
+        _last_frame_time = now
+    dt = min(0.05, max(0.0, now - _last_frame_time))
+    _last_frame_time = now
+    update_game(game, dt)
+    glutPostRedisplay()
 
 
 def run_game():
     glutInit()
     glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGB | GLUT_DEPTH)
     glutInitWindowSize(WINDOW_W, WINDOW_H)
-    glutInitWindowPosition(80, 40)
+    glutInitWindowPosition(40, 20)
     glutCreateWindow(b"Echoes of the Lost Temple")
-    glutDisplayFunc(_on_display)
-    glutKeyboardFunc(_on_key)
-    glutSpecialFunc(_on_special)
-    glutMouseFunc(_on_mouse)
-    glutIdleFunc(_on_idle)
+
+    init_title()
+
+    glutDisplayFunc(show_screen)
+    glutKeyboardFunc(keyboard_listener)
+    glutSpecialFunc(special_key_listener)
+    glutMouseFunc(mouse_listener)
+    glutIdleFunc(idle)
+
     glutMainLoop()
 
-
-if __name__ == "__main__":
+if __name__ == '__main__':
     run_game()
