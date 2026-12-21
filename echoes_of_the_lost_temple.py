@@ -1,3 +1,6 @@
+# Echoes of the Lost Temple - 3D OpenGL action-roguelite
+# Controls: WASD move, L-Click slash/parry, R-Click disc, Space dash, T clone, Q swap, C camera
+
 from OpenGL.GL import *
 from OpenGL.GLU import *
 from OpenGL.GLUT import *
