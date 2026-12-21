@@ -2058,6 +2058,23 @@ def draw_ui(game):
                     draw_vector_text(cx, y1 + 14, label, 2.05, COL_GOLD, 2.0, align='center')
                 else:
                     draw_vector_text(cx, y1 + 14, label, 1.9, COL_IVORY, 1.8, align='center')
+        elif mode == MODE_UPGRADE:
+            _ui_quad(cx - 470, 118, cx + 470, WINDOW_H - 118, COL_UMBER)
+            _ui_quad(cx - 470, WINDOW_H - 121, cx + 470, WINDOW_H - 117, COL_GOLD)
+            _ui_quad(cx - 470, 117, cx + 470, 120, COL_TERRA)
+            draw_vector_text(cx, WINDOW_H - 182, 'CHOOSE AN UPGRADE', 3.2, COL_GOLD, 2.6, COL_SHADOW, 'center')
+            _ui_divider(cx, WINDOW_H - 204, 230)
+            for idx, item in enumerate(game['upgrade_choices']):
+                x1, y1, x2, y2 = upgrade_rect(idx)
+                mid_y = (y1 + y2) * 0.5
+                _ui_quad(x1, y1, x2, y2, COL_SAND); _ui_quad(x1, y1, x1 + 6, y2, item['color']); _ui_quad(x1, y1, x2, y1 + 1.5, COL_GOLD_DIM)
+                _ui_quad(x1 + 22, mid_y - 18, x1 + 66, mid_y + 18, COL_UMBER)
+                draw_vector_text(x1 + 44, mid_y - 7, f'{idx + 1}', 2.1, COL_GOLD, 1.4, align='center')
+                _ui_diamond(x1 + 106, mid_y, 16, 20, item['color']); _ui_diamond(x1 + 106, mid_y, 6.5, 8.5, COL_IVORY)
+                draw_vector_text(x1 + 148, mid_y + 8, item['name'], 2.3, COL_GOLD, 1.8, COL_SHADOW)
+                draw_vector_text(x1 + 148, mid_y - 20, item['desc'], 1.6, COL_IVORY, 1.4)
+        elif mode in (MODE_GAME_OVER, MODE_VICTORY):
+            won = (mode == MODE_VICTORY)
             items = VICTORY_ITEMS if won else GAME_OVER_ITEMS
             sel = game['menu_idx'] % len(items)
             _ui_quad(cx - 295, 145, cx + 295, 570, COL_UMBER)
@@ -2274,7 +2291,12 @@ def init_title():
 
 def on_portal_enter(state):
     state['best_score'] = max(state['best_score'], state['score'])
-    start_floor(state, state['floor'] + 1)
+    if state['floor'] == 3 and not state['endless']:
+        state['endless'] = True
+        state['menu_idx'] = 0
+        state['mode'] = MODE_VICTORY
+        return
+    open_upgrade_screen(state)
 
 
 def on_next_floor(state):
