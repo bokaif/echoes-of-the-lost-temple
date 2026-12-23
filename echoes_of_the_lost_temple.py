@@ -5,6 +5,7 @@ from OpenGL.GL import *
 from OpenGL.GLU import *
 from OpenGL.GLUT import *
 import math
+import os
 import random
 import time
 
@@ -2315,12 +2316,19 @@ def on_enemy_hazard(state, enemy, dmg, tag):
     hit_enemy(state, enemy, dmg, enemy['x'], enemy['y'], 0.0, is_parry=True, tag=tag)
 
 
+def quit_game():
+    if bool(glutLeaveMainLoop):
+        glutLeaveMainLoop()
+    else:
+        os._exit(0)
+
+
 def select_title_option(idx):
     choice = TITLE_ITEMS[idx % len(TITLE_ITEMS)]
     if choice == 'PLAY': start_run()
     elif choice == 'CONTROLS': game['controls_return'] = MODE_TITLE; game['mode'] = MODE_CONTROLS
     elif choice == 'CREDITS': game['mode'] = MODE_CREDITS
-    else: raise SystemExit(0)
+    else: quit_game()
 
 
 def select_pause_option(idx):
@@ -2403,7 +2411,7 @@ def keyboard_listener(key, x, y):
         if key in (b'a', b'w'): game['menu_idx'] = (game['menu_idx'] - 1) % len(TITLE_ITEMS)
         elif key in (b'd', b's'): game['menu_idx'] = (game['menu_idx'] + 1) % len(TITLE_ITEMS)
         elif key in (b'\r', b'\n', b' '): select_title_option(game['menu_idx'])
-        elif key == b'\x1b': raise SystemExit(0)
+        elif key == b'\x1b': quit_game()
         return
     if mode == MODE_CONTROLS:
         if key in (b'\x1b', b'\r', b'\n', b' ', b'p'): game['mode'] = game['controls_return']
