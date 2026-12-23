@@ -49,11 +49,10 @@ jobs:
         shell: pwsh
         run: |
           pyinstaller --onefile --windowed `
-            --name "EchoesOfTheLostTemple" `
+            --name "echoes-of-the-lost-temple-windows" `
             --collect-all OpenGL `
             --collect-all pyopengl_glut_binaries `
             echoes_of_the_lost_temple.py
-          Compress-Archive -Path "dist/EchoesOfTheLostTemple.exe" -DestinationPath "EchoesOfTheLostTemple-windows.zip"
 
       - name: Build Linux binary
         if: matrix.platform == 'linux'
@@ -64,19 +63,18 @@ jobs:
             EXTRA_ARGS="--add-binary ${GLUT_LIB}:."
           fi
           pyinstaller --onefile \
-            --name "EchoesOfTheLostTemple" \
+            --name "echoes-of-the-lost-temple-linux" \
             --collect-all OpenGL \
             $EXTRA_ARGS \
             echoes_of_the_lost_temple.py
-          tar -czf "EchoesOfTheLostTemple-linux.tar.gz" -C dist EchoesOfTheLostTemple
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: EchoesOfTheLostTemple-${{ matrix.platform }}
+          name: echoes-of-the-lost-temple-${{ matrix.platform }}
           path: |
-            EchoesOfTheLostTemple-windows.zip
-            EchoesOfTheLostTemple-linux.tar.gz
+            dist/echoes-of-the-lost-temple-windows.exe
+            dist/echoes-of-the-lost-temple-linux
 
   release:
     needs: build
@@ -96,5 +94,5 @@ jobs:
           generate_release_notes: true
           make_latest: true
           files: |
-            release-assets/EchoesOfTheLostTemple-windows.zip
-            release-assets/EchoesOfTheLostTemple-linux.tar.gz
+            release-assets/echoes-of-the-lost-temple-windows.exe
+            release-assets/echoes-of-the-lost-temple-linux
