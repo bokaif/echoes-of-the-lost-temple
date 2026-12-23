@@ -1537,7 +1537,7 @@ COL_TEAL = (0.30, 0.86, 0.88)
 COL_SHADOW = (0.04, 0.02, 0.02)
 
 TITLE_ITEMS = ('PLAY', 'CONTROLS', 'CREDITS', 'QUIT')
-PAUSE_ITEMS = ('RESUME', 'CONTROLS', 'RESTART', 'MAIN MENU')
+PAUSE_ITEMS = ('RESUME', 'FULLSCREEN', 'CONTROLS', 'RESTART', 'MAIN MENU')
 GAME_OVER_ITEMS = ('PLAY AGAIN', 'MAIN MENU')
 VICTORY_ITEMS = ('ENDLESS MODE', 'MAIN MENU')
 PAUSE_BTN = (WINDOW_W - 60, WINDOW_H - 58, WINDOW_W - 22, WINDOW_H - 22)
@@ -1623,8 +1623,8 @@ def title_rect(idx):
 
 def pause_rect(idx):
     cx = WINDOW_W * 0.5
-    top_y = 456.0 - idx * 62.0
-    return (cx - 150.0, top_y - 44.0, cx + 150.0, top_y)
+    top_y = 466.0 - idx * 54.0
+    return (cx - 150.0, top_y - 40.0, cx + 150.0, top_y)
 
 
 def end_rect(idx):
@@ -2049,18 +2049,20 @@ def draw_ui(game):
         cx = WINDOW_W * 0.5
         if mode == MODE_PAUSE:
             sel = game['menu_idx'] % len(PAUSE_ITEMS)
-            _ui_quad(cx - 220, 175, cx + 220, 585, COL_UMBER)
-            _ui_quad(cx - 220, 582, cx + 220, 586, COL_GOLD)
-            _ui_quad(cx - 220, 174, cx + 220, 177, COL_TERRA)
-            draw_vector_text(cx, 514, 'PAUSED', 3.5, COL_GOLD, 2.8, COL_SHADOW, 'center')
-            _ui_divider(cx, 492, 145)
+            _ui_quad(cx - 220, 165, cx + 220, 590, COL_UMBER)
+            _ui_quad(cx - 220, 587, cx + 220, 591, COL_GOLD)
+            _ui_quad(cx - 220, 164, cx + 220, 167, COL_TERRA)
+            draw_vector_text(cx, 520, 'PAUSED', 3.5, COL_GOLD, 2.8, COL_SHADOW, 'center')
+            _ui_divider(cx, 498, 145)
             for idx, label in enumerate(PAUSE_ITEMS):
+                if label == 'FULLSCREEN' and game['fullscreen']:
+                    label = 'WINDOWED'
                 x1, y1, x2, y2 = pause_rect(idx)
                 if idx == sel:
                     _ui_quad(x1, y1, x2, y2, COL_SAND_HI); _ui_quad(x1, y1, x2, y1 + 2, COL_GOLD)
-                    draw_vector_text(cx, y1 + 14, label, 2.05, COL_GOLD, 2.0, align='center')
+                    draw_vector_text(cx, y1 + 12, label, 2.0, COL_GOLD, 2.0, align='center')
                 else:
-                    draw_vector_text(cx, y1 + 14, label, 1.9, COL_IVORY, 1.8, align='center')
+                    draw_vector_text(cx, y1 + 12, label, 1.85, COL_IVORY, 1.8, align='center')
         elif mode == MODE_UPGRADE:
             _ui_quad(cx - 470, 118, cx + 470, WINDOW_H - 118, COL_UMBER)
             _ui_quad(cx - 470, WINDOW_H - 121, cx + 470, WINDOW_H - 117, COL_GOLD)
@@ -2324,6 +2326,7 @@ def select_title_option(idx):
 def select_pause_option(idx):
     choice = PAUSE_ITEMS[idx % len(PAUSE_ITEMS)]
     if choice == 'RESUME': game['mode'] = MODE_PLAY
+    elif choice == 'FULLSCREEN': toggle_fullscreen(game)
     elif choice == 'CONTROLS': game['controls_return'] = MODE_PAUSE; game['mode'] = MODE_CONTROLS
     elif choice == 'RESTART': start_run()
     else: init_title()
@@ -2372,7 +2375,9 @@ def update_game(state, dt):
 
 def toggle_fullscreen(state):
     state['fullscreen'] = not state['fullscreen']
-    if state['fullscreen']:
+    if bool(glutFullScreenToggle):
+        glutFullScreenToggle()
+    elif state['fullscreen']:
         glutFullScreen()
     else:
         glutReshapeWindow(WINDOW_W, WINDOW_H)
