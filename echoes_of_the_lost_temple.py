@@ -4,10 +4,12 @@
 from OpenGL.GL import *
 from OpenGL.GLU import *
 from OpenGL.GLUT import *
+import ctypes
 import json
 import math
 import os
 import random
+import sys
 import time
 import webbrowser
 
@@ -2461,6 +2463,39 @@ def update_game(state, dt):
     record_best_score(state)
 
 
+def _get_win32_hwnd():
+    if os.name != 'nt':
+        return None
+    try:
+        hwnd = ctypes.windll.user32.FindWindowW(None, "Echoes of the Lost Temple")
+        return hwnd if hwnd else None
+    except Exception:
+        return None
+
+
+def _apply_window_icon():
+    if os.name != 'nt':
+        return
+    try:
+        base = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
+        icon_path = os.path.join(base, 'assets', 'icon.ico')
+        if not os.path.exists(icon_path):
+            return
+        hwnd = _get_win32_hwnd()
+        if not hwnd:
+            return
+        user32 = ctypes.windll.user32
+        # IMAGE_ICON=1, LR_LOADFROMFILE=0x10, WM_SETICON=0x80
+        hicon_big = user32.LoadImageW(None, icon_path, 1, 64, 64, 0x10)
+        hicon_small = user32.LoadImageW(None, icon_path, 1, 16, 16, 0x10)
+        if hicon_big:
+            user32.SendMessageW(hwnd, 0x80, 1, hicon_big)
+        if hicon_small:
+            user32.SendMessageW(hwnd, 0x80, 0, hicon_small)
+    except Exception:
+        pass
+
+
 def toggle_fullscreen(state):
     state['fullscreen'] = not state['fullscreen']
     if bool(glutFullScreenToggle):
@@ -2473,6 +2508,13 @@ def toggle_fullscreen(state):
 
 
 def reshape_listener(width, height):
+    if os.name == 'nt' and not game['fullscreen']:
+        hwnd = _get_win32_hwnd()
+        if hwnd and ctypes.windll.user32.IsZoomed(hwnd):
+            # intercept Windows maximize button and enter true borderless fullscreen instead
+            ctypes.windll.user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+            toggle_fullscreen(game)
+            return
     game['win_w'] = max(1, width)
     game['win_h'] = max(1, height)
     glViewport(0, 0, game['win_w'], game['win_h'])
@@ -2491,7 +2533,6 @@ def keyboard_listener(key, x, y):
         if key in (b'a', b'w'): game['menu_idx'] = (game['menu_idx'] - 1) % len(TITLE_ITEMS)
         elif key in (b'd', b's'): game['menu_idx'] = (game['menu_idx'] + 1) % len(TITLE_ITEMS)
         elif key in (b'\r', b'\n', b' '): select_title_option(game['menu_idx'])
-        elif key == b'\x1b': quit_game()
         return
     if mode == MODE_CONTROLS:
         if key in (b'\x1b', b'\r', b'\n', b' ', b'p'): game['mode'] = game['controls_return']
@@ -2646,6 +2687,7 @@ def run_game():
     glutInitWindowSize(WINDOW_W, WINDOW_H)
     glutInitWindowPosition(40, 20)
     glutCreateWindow(b"Echoes of the Lost Temple")
+    _apply_window_icon()
 
     init_title()
 

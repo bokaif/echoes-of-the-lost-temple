@@ -50,6 +50,8 @@ jobs:
         run: |
           pyinstaller --onefile --windowed `
             --name "echoes-of-the-lost-temple-windows" `
+            --icon "assets/icon.ico" `
+            --add-data "assets/icon.ico;assets" `
             --collect-all OpenGL `
             --collect-all pyopengl_glut_binaries `
             echoes_of_the_lost_temple.py
@@ -91,7 +93,7 @@ jobs:
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'latest' }}
           name: ${{ startsWith(github.ref, 'refs/tags/v') && format('Echoes of the Lost Temple {0}', github.ref_name) || 'Echoes of the Lost Temple (Latest)' }}
-          body: ''
+          body: "\u200B"
           append_body: false
           make_latest: true
           files: |
