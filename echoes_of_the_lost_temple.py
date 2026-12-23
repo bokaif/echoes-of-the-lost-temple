@@ -4,6 +4,7 @@
 from OpenGL.GL import *
 from OpenGL.GLU import *
 from OpenGL.GLUT import *
+import json
 import math
 import os
 import random
@@ -974,7 +975,7 @@ def damage_player(game, amount, src_x, src_y, reason):
     if player['hp'] <= 0:
         game['mode'] = MODE_GAME_OVER
         game['game_over_reason'] = reason
-        game['best_score'] = max(game['best_score'], game['score'])
+        record_best_score(game)
     else:
         add_popup(game, '-1 HP', (0.96, 0.28, 0.26))
     return True
@@ -2258,12 +2259,48 @@ def inside_rect(mx, my, rect):
     return rect[0] <= mx <= rect[2] and rect[1] <= my <= rect[3]
 
 
+# persistent high score storage (cross-platform user data directory)
+def get_save_path():
+    if os.name == 'nt':
+        base = os.environ.get('APPDATA') or os.path.expanduser('~')
+        return os.path.join(base, 'EchoesOfTheLostTemple', 'save.json')
+    base = os.environ.get('XDG_DATA_HOME') or os.path.join(os.path.expanduser('~'), '.local', 'share')
+    return os.path.join(base, 'echoes_of_the_lost_temple', 'save.json')
+
+
+def load_best_score():
+    try:
+        with open(get_save_path(), 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        return max(0, int(data.get('best_score', 0)))
+    except (OSError, ValueError, TypeError):
+        return 0
+
+
+def save_best_score(best_score):
+    path = get_save_path()
+    tmp_path = path + '.tmp'
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(tmp_path, 'w', encoding='utf-8') as f:
+            json.dump({'best_score': int(best_score)}, f)
+        os.replace(tmp_path, path)
+    except OSError:
+        pass
+
+
+def record_best_score(state):
+    if state['score'] > state['best_score']:
+        state['best_score'] = state['score']
+        save_best_score(state['best_score'])
+
+
 # game state and floor transitions
 def make_game_state():
     return {
         'mode': MODE_TITLE, 'controls_return': MODE_TITLE, 'menu_idx': 0, 'endless': False,
         'floor': 1, 'theme': THEMES[0], 'is_boss': False,
-        'elapsed': 0.0, 'sim_time': 0.0, 'score': 0, 'best_score': game.get('best_score', 0), 'kills': 0,
+        'elapsed': 0.0, 'sim_time': 0.0, 'score': 0, 'best_score': game['best_score'] if 'best_score' in game else load_best_score(), 'kills': 0,
         'cam_mode': 0, 'cam_yaw': 0.0, 'cam_pitch': 56.0, 'cam_follow_x': 0.0, 'cam_follow_y': -360.0,
         'cam_eye': (0.0, -760.0, 620.0), 'cam_target': (0.0, -340.0, 20.0), 'cam_fov': FOV_Y,
         'trauma': 0.0, 'fov_kick': 0.0, 'keys_down': set(), 'special_down': set(),
@@ -2321,7 +2358,7 @@ def start_floor(state, floor_num):
 
 def start_run():
     global game
-    best = game.get('best_score', 0)
+    best = game['best_score'] if 'best_score' in game else load_best_score()
     game = make_game_state()
     game['best_score'] = best
     game['mode'] = MODE_PLAY
@@ -2330,7 +2367,7 @@ def start_run():
 
 def init_title():
     global game
-    best = game.get('best_score', 0)
+    best = game['best_score'] if 'best_score' in game else load_best_score()
     game = make_game_state()
     game['best_score'] = best
     game['mode'] = MODE_TITLE
@@ -2339,7 +2376,7 @@ def init_title():
 
 
 def on_portal_enter(state):
-    state['best_score'] = max(state['best_score'], state['score'])
+    record_best_score(state)
     if state['floor'] == 3 and not state['endless']:
         state['endless'] = True
         state['menu_idx'] = 0
@@ -2357,6 +2394,8 @@ def on_enemy_hazard(state, enemy, dmg, tag):
 
 
 def quit_game():
+    if 'score' in game and 'best_score' in game:
+        record_best_score(game)
     if bool(glutLeaveMainLoop):
         glutLeaveMainLoop()
     else:
@@ -2419,6 +2458,7 @@ def update_game(state, dt):
     update_clones(state, dt)
     update_enemies(state, dt)
     update_world(state, dt, on_portal_enter, damage_player, on_enemy_hazard)
+    record_best_score(state)
 
 
 def toggle_fullscreen(state):
