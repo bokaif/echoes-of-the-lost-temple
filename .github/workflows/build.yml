@@ -1,0 +1,85 @@
+name: Build Releases
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows
+          - os: ubuntu-latest
+            platform: linux
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install system GLUT on Linux
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y freeglut3-dev
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Build Windows executable
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          pyinstaller --onefile --windowed `
+            --name "EchoesOfTheLostTemple" `
+            --collect-all OpenGL `
+            --collect-all pyopengl_glut_binaries `
+            echoes_of_the_lost_temple.py
+          Compress-Archive -Path "dist/EchoesOfTheLostTemple.exe" -DestinationPath "EchoesOfTheLostTemple-windows.zip"
+
+      - name: Build Linux binary
+        if: matrix.platform == 'linux'
+        run: |
+          GLUT_LIB=$(ldconfig -p | awk '/libglut\.so\.3 /{print $NF; exit}')
+          EXTRA_ARGS=""
+          if [ -n "$GLUT_LIB" ]; then
+            EXTRA_ARGS="--add-binary ${GLUT_LIB}:."
+          fi
+          pyinstaller --onefile \
+            --name "EchoesOfTheLostTemple" \
+            --collect-all OpenGL \
+            $EXTRA_ARGS \
+            echoes_of_the_lost_temple.py
+          tar -czf "EchoesOfTheLostTemple-linux.tar.gz" -C dist EchoesOfTheLostTemple
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: EchoesOfTheLostTemple-${{ matrix.platform }}
+          path: |
+            EchoesOfTheLostTemple-windows.zip
+            EchoesOfTheLostTemple-linux.tar.gz
+
+      - name: Attach to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            EchoesOfTheLostTemple-windows.zip
+            EchoesOfTheLostTemple-linux.tar.gz
