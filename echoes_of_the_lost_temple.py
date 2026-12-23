@@ -8,6 +8,7 @@ import math
 import os
 import random
 import time
+import webbrowser
 
 
 # window and arena layout
@@ -76,6 +77,8 @@ CREDITS = (
     'AURITRA BOSE',
     'MAKSURATUN NESSA',
 )
+
+PORTFOLIO_URL = 'https://bokaif.github.io'
 
 CRYSTAL_COLORS = (
     (0.20, 0.95, 0.84),
@@ -1640,6 +1643,14 @@ def upgrade_rect(idx):
     return (cx - 420.0, top_y - 84.0, cx + 420.0, top_y)
 
 
+def portfolio_rect():
+    cx = WINDOW_W * 0.5
+    name = CREDITS[0]
+    name_w = sum((char_width(ch) + 2.4) * 2.7 for ch in name) - 2.4 * 2.7
+    y = WINDOW_H - 318
+    return (cx - name_w * 0.5 - 10.0, y - 8.0, cx + name_w * 0.5 + 34.0, y + 26.0)
+
+
 # enemy spawning and ai (lancers, shield golems, laser turrets, and montu)
 def make_enemy(kind, x, y, hp, radius, **extra):
     enemy = {
@@ -1961,6 +1972,23 @@ def _ui_divider(cx, y, half_w, line_col=COL_GOLD_DIM, gem_col=COL_GOLD):
     _ui_diamond(cx, y, 6.5, 6.5, gem_col)
 
 
+def _ui_ext_link_icon(x, y, size, color):
+    t = max(1.6, size * 0.16)
+    # open square frame (bottom, left, partial top, partial right)
+    _ui_quad(x, y, x + size * 0.78, y + t, color)
+    _ui_quad(x, y, x + t, y + size * 0.78, color)
+    _ui_quad(x, y + size * 0.78 - t, x + size * 0.42, y + size * 0.78, color)
+    _ui_quad(x + size * 0.78 - t, y, x + size * 0.78, y + size * 0.42, color)
+    # top-right arrowhead and diagonal shaft
+    _ui_quad(x + size * 0.50, y + size - t, x + size, y + size, color)
+    _ui_quad(x + size - t, y + size * 0.50, x + size, y + size, color)
+    for step in range(4):
+        frac = step / 4.0
+        px = x + size * (0.42 + frac * 0.42)
+        py = y + size * (0.42 + frac * 0.42)
+        _ui_quad(px, py, px + t * 1.1, py + t * 1.1, color)
+
+
 def to_roman(num):
     out = ''
     for val, sym in ((10, 'X'), (9, 'IX'), (5, 'V'), (4, 'IV'), (1, 'I')):
@@ -2009,7 +2037,18 @@ def draw_ui(game):
         draw_vector_text(cx, WINDOW_H - 216, 'CREATED BY', 1.8, COL_DUST, 2.8, align='center')
         for idx, name in enumerate(CREDITS):
             y = WINDOW_H - 318 - idx * 82
-            draw_vector_text(cx, y, name, 2.7, COL_IVORY, 2.4, COL_SHADOW, 'center')
+            if idx == 0:
+                px1, py1, px2, py2 = portfolio_rect()
+                hovered = inside_rect(game['mouse_x'], game['mouse_y'], (px1, py1, px2, py2))
+                icon_col = (0.50, 1.00, 1.00) if hovered else COL_TEAL
+                name_col = icon_col if hovered else COL_IVORY
+                draw_vector_text(cx, y, name, 2.7, name_col, 2.4, COL_SHADOW, 'center')
+                name_w = sum((char_width(ch) + 2.4) * 2.7 for ch in name) - 2.4 * 2.7
+                _ui_ext_link_icon(cx + name_w * 0.5 + 12.0, y + 2.0, 15.0, icon_col)
+                if hovered:
+                    _ui_quad(cx - name_w * 0.5, y - 5.0, cx + name_w * 0.5, y - 3.0, icon_col)
+            else:
+                draw_vector_text(cx, y, name, 2.7, COL_IVORY, 2.4, COL_SHADOW, 'center')
             if idx < len(CREDITS) - 1:
                 _ui_diamond(cx, y - 34, 4, 4, COL_GOLD_DIM)
         bx1, by1, bx2, by2 = BACK_BTN
@@ -2230,6 +2269,7 @@ def make_game_state():
         'trauma': 0.0, 'fov_kick': 0.0, 'keys_down': set(), 'special_down': set(),
         'win_w': game.get('win_w', WINDOW_W), 'win_h': game.get('win_h', WINDOW_H),
         'fullscreen': game.get('fullscreen', False),
+        'mouse_x': 0.0, 'mouse_y': 0.0,
         'player': {
             'x': 0.0, 'y': -405.0, 'angle': 0.0, 'vx': 0.0, 'vy': 0.0, 'hp': MAX_HP, 'max_hp': MAX_HP,
             'invuln_timer': 0.0, 'dash_timer': 0.0, 'dash_cd': 0.0, 'dash_dx': 0.0, 'dash_dy': 1.0,
@@ -2476,12 +2516,19 @@ def special_key_up_listener(key, x, y):
     game['special_down'].discard(key)
 
 
+def passive_motion_listener(x, y):
+    win_w, win_h = game['win_w'], game['win_h']
+    game['mouse_x'] = x * (WINDOW_W / float(win_w))
+    game['mouse_y'] = WINDOW_H - y * (WINDOW_H / float(win_h))
+
+
 def mouse_listener(button, state, x, y):
     if state != GLUT_DOWN:
         return
     win_w, win_h = game['win_w'], game['win_h']
     ux = x * (WINDOW_W / float(win_w))
     uy = WINDOW_H - y * (WINDOW_H / float(win_h))
+    game['mouse_x'], game['mouse_y'] = ux, uy
     mode = game['mode']
 
     if button == GLUT_LEFT_BUTTON:
@@ -2490,7 +2537,12 @@ def mouse_listener(button, state, x, y):
                 if inside_rect(ux, uy, title_rect(idx)): game['menu_idx'] = idx; select_title_option(idx); return
             return
         if mode == MODE_CONTROLS and inside_rect(ux, uy, BACK_BTN): game['mode'] = game['controls_return']; return
-        if mode == MODE_CREDITS and inside_rect(ux, uy, BACK_BTN): game['mode'] = MODE_TITLE; return
+        if mode == MODE_CREDITS:
+            if inside_rect(ux, uy, portfolio_rect()):
+                webbrowser.open(PORTFOLIO_URL)
+                return
+            if inside_rect(ux, uy, BACK_BTN): game['mode'] = MODE_TITLE; return
+            return
         if mode == MODE_PAUSE:
             for idx in range(len(PAUSE_ITEMS)):
                 if inside_rect(ux, uy, pause_rect(idx)): game['menu_idx'] = idx; select_pause_option(idx); return
@@ -2566,6 +2618,7 @@ def run_game():
     glutSpecialFunc(special_key_listener)
     glutSpecialUpFunc(special_key_up_listener)
     glutMouseFunc(mouse_listener)
+    glutPassiveMotionFunc(passive_motion_listener)
     glutIdleFunc(idle)
 
     glutMainLoop()
