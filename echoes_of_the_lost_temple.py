@@ -1,5 +1,5 @@
 # Echoes of the Lost Temple - 3D OpenGL action-roguelite
-# Controls: WASD move, L-Click slash/parry, R-Click disc, Space dash, T clone, Q swap, C camera
+# Controls: WASD move, L-Click slash/parry, R-Click disc, Space dash, T clone, Q swap, C camera, F11/F fullscreen
 
 from OpenGL.GL import *
 from OpenGL.GLU import *
@@ -179,7 +179,7 @@ def camera_basis(eye, target):
 
 
 # project a 3d world point onto 2d screen coordinates for floating hud elements
-def project_2d(wx, wy, wz, eye, target, fov):
+def project_2d(wx, wy, wz, eye, target, fov, aspect=None):
     fwd, right, up = camera_basis(eye, target)
     dx, dy, dz = wx - eye[0], wy - eye[1], wz - eye[2]
     cam_z = dx * fwd[0] + dy * fwd[1] + dz * fwd[2]
@@ -188,7 +188,8 @@ def project_2d(wx, wy, wz, eye, target, fov):
     cam_x = dx * right[0] + dy * right[1]
     cam_y = dx * up[0] + dy * up[1] + dz * up[2]
     tan_half = math.tan(math.radians(fov * 0.5))
-    ndc_x = cam_x / (cam_z * tan_half * (WINDOW_W / WINDOW_H))
+    view_aspect = aspect if aspect is not None else (WINDOW_W / float(WINDOW_H))
+    ndc_x = cam_x / (cam_z * tan_half * view_aspect)
     ndc_y = cam_y / (cam_z * tan_half)
     if abs(ndc_x) > 1.15 or abs(ndc_y) > 1.15:
         return None
@@ -929,11 +930,12 @@ def queue_temple_world(game, draw_queue, eye, fwd):
 # project mouse coordinates onto the arena floor plane for aiming
 def screen_to_floor(game, mouse_x, mouse_y):
     eye, target, fov = game['cam_eye'], game['cam_target'], game['cam_fov']
+    win_w, win_h = game['win_w'], game['win_h']
     fwd, right, up = camera_basis(eye, target)
-    ndc_x = (2.0 * mouse_x / WINDOW_W) - 1.0
-    ndc_y = 1.0 - (2.0 * mouse_y / WINDOW_H)
+    ndc_x = (2.0 * mouse_x / float(win_w)) - 1.0
+    ndc_y = 1.0 - (2.0 * mouse_y / float(win_h))
     tan_half = math.tan(math.radians(fov * 0.5))
-    aspect = WINDOW_W / WINDOW_H
+    aspect = win_w / float(win_h)
     rx = fwd[0] + right[0] * ndc_x * aspect * tan_half + up[0] * ndc_y * tan_half
     ry = fwd[1] + right[1] * ndc_x * aspect * tan_half + up[1] * ndc_y * tan_half
     rz = fwd[2] + right[2] * ndc_x * aspect * tan_half + up[2] * ndc_y * tan_half
@@ -1327,15 +1329,13 @@ def update_player_combat(game, dt):
             player['combo_step'] = 0
     player['clone_charges'] = min(float(MAX_CLONES), player['clone_charges'] + dt * 0.15)
 
-    # camera-relative 8-way movement
-    hold = game['key_hold']
-    for key in ('w', 'a', 's', 'd'):
-        hold[key] = max(0.0, hold[key] - dt)
+    # camera-relative 8-way movement from real key-down state
+    keys = game['keys_down']
     fwd, right, _ = camera_basis(game['cam_eye'], game['cam_target'])
     fwd_len = math.hypot(fwd[0], fwd[1])
     cfx, cfy = (fwd[0] / fwd_len, fwd[1] / fwd_len) if fwd_len > 1e-4 else (0.0, 1.0)
-    move_fwd = (1.0 if hold['w'] > 0.0 else 0.0) - (1.0 if hold['s'] > 0.0 else 0.0)
-    move_right = (1.0 if hold['d'] > 0.0 else 0.0) - (1.0 if hold['a'] > 0.0 else 0.0)
+    move_fwd = (1.0 if 'w' in keys else 0.0) - (1.0 if 's' in keys else 0.0)
+    move_right = (1.0 if 'd' in keys else 0.0) - (1.0 if 'a' in keys else 0.0)
     mx, my = cfx * move_fwd + right[0] * move_right, cfy * move_fwd + right[1] * move_right
     move_len = math.hypot(mx, my)
     if move_len > 1e-4:
@@ -2106,11 +2106,12 @@ def draw_ui(game):
 # minimalist in-game hud (hearts, clone charges, crystals, score, banners, boss bar)
 def _draw_hud(game):
     player, eye, target, fov = game['player'], game['cam_eye'], game['cam_target'], game['cam_fov']
+    aspect = game['win_w'] / float(game['win_h'])
 
     # world-space health bars above damaged enemies
     for enemy in game['enemies']:
         if enemy['alive'] and not enemy['is_boss'] and enemy['hp'] < enemy['max_hp'] - 0.5:
-            pt = project_2d(enemy['x'], enemy['y'], 102.0, eye, target, fov)
+            pt = project_2d(enemy['x'], enemy['y'], 102.0, eye, target, fov, aspect)
             if pt:
                 sx, sy = pt
                 ratio = max(0.0, enemy['hp'] / enemy['max_hp'])
@@ -2121,7 +2122,7 @@ def _draw_hud(game):
 
     # floating combat callouts
     for pop in game['popups']:
-        pt = project_2d(pop['x'], pop['y'], pop['z'], eye, target, fov)
+        pt = project_2d(pop['x'], pop['y'], pop['z'], eye, target, fov, aspect)
         if pt:
             frac = max(0.0, pop['life'] / pop['max_life'])
             draw_vector_text(pt[0], pt[1], pop['text'], 1.75, scale_color(pop['color'], 0.45 + 0.55 * frac), 1.5, COL_SHADOW, 'center')
@@ -2223,7 +2224,9 @@ def make_game_state():
         'elapsed': 0.0, 'sim_time': 0.0, 'score': 0, 'best_score': game.get('best_score', 0), 'kills': 0,
         'cam_mode': 0, 'cam_yaw': 0.0, 'cam_pitch': 56.0, 'cam_follow_x': 0.0, 'cam_follow_y': -360.0,
         'cam_eye': (0.0, -760.0, 620.0), 'cam_target': (0.0, -340.0, 20.0), 'cam_fov': FOV_Y,
-        'trauma': 0.0, 'fov_kick': 0.0, 'key_hold': {'w': 0.0, 'a': 0.0, 's': 0.0, 'd': 0.0},
+        'trauma': 0.0, 'fov_kick': 0.0, 'keys_down': set(), 'special_down': set(),
+        'win_w': game.get('win_w', WINDOW_W), 'win_h': game.get('win_h', WINDOW_H),
+        'fullscreen': game.get('fullscreen', False),
         'player': {
             'x': 0.0, 'y': -405.0, 'angle': 0.0, 'vx': 0.0, 'vy': 0.0, 'hp': MAX_HP, 'max_hp': MAX_HP,
             'invuln_timer': 0.0, 'dash_timer': 0.0, 'dash_cd': 0.0, 'dash_dx': 0.0, 'dash_dy': 1.0,
@@ -2340,7 +2343,16 @@ def update_game(state, dt):
     state['trauma'] = max(0.0, state['trauma'] - dt * 1.9)
     state['fov_kick'] += (0.0 - state['fov_kick']) * min(1.0, dt * 10.0)
     if state['mode'] != MODE_PLAY:
+        state['keys_down'].clear()
+        state['special_down'].clear()
         return
+
+    # smooth continuous camera orbit while arrow keys are held
+    special = state['special_down']
+    if GLUT_KEY_LEFT in special: state['cam_yaw'] = (state['cam_yaw'] - 115.0 * dt) % 360.0
+    if GLUT_KEY_RIGHT in special: state['cam_yaw'] = (state['cam_yaw'] + 115.0 * dt) % 360.0
+    if GLUT_KEY_UP in special: state['cam_pitch'] = min(72.0, state['cam_pitch'] + 55.0 * dt)
+    if GLUT_KEY_DOWN in special: state['cam_pitch'] = max(44.0, state['cam_pitch'] - 55.0 * dt)
 
     state['intro_timer'] = max(0.0, state['intro_timer'] - dt)
     state['sim_time'] += dt
@@ -2358,10 +2370,29 @@ def update_game(state, dt):
     update_world(state, dt, on_portal_enter, damage_player, on_enemy_hazard)
 
 
+def toggle_fullscreen(state):
+    state['fullscreen'] = not state['fullscreen']
+    if state['fullscreen']:
+        glutFullScreen()
+    else:
+        glutReshapeWindow(WINDOW_W, WINDOW_H)
+        glutPositionWindow(40, 20)
+
+
+def reshape_listener(width, height):
+    game['win_w'] = max(1, width)
+    game['win_h'] = max(1, height)
+    glViewport(0, 0, game['win_w'], game['win_h'])
+
+
 # keyboard, arrow key, and mouse input handlers
 def keyboard_listener(key, x, y):
     key = key.lower()
     mode = game['mode']
+
+    if key == b'f':
+        toggle_fullscreen(game)
+        return
 
     if mode == MODE_TITLE:
         if key in (b'a', b'w'): game['menu_idx'] = (game['menu_idx'] - 1) % len(TITLE_ITEMS)
@@ -2398,20 +2429,21 @@ def keyboard_listener(key, x, y):
     if key == b'c': game['cam_mode'] = (game['cam_mode'] + 1) % 2; return
 
     if key in (b'w', b'a', b's', b'd'):
-        ch = key.decode('ascii')
-        hold = game['key_hold']
-        hold[{'w': 's', 's': 'w', 'a': 'd', 'd': 'a'}[ch]] = 0.0
-        hold[ch] = 0.16 if hold[ch] > 0.0 else 0.26
-        # keep perpendicular key alive briefly so diagonal movement stays smooth
-        for perp in (('a', 'd') if ch in ('w', 's') else ('w', 's')):
-            if hold[perp] > 0.0:
-                hold[perp] = max(hold[perp], 0.24)
+        game['keys_down'].add(key.decode('ascii'))
     elif key == b' ': player_dash(game)
     elif key == b't': trigger_rewind(game)
     elif key == b'q': trigger_swap(game)
 
 
+def keyboard_up_listener(key, x, y):
+    ch = key.lower().decode('ascii', errors='ignore')
+    game['keys_down'].discard(ch)
+
+
 def special_key_listener(key, x, y):
+    if key == GLUT_KEY_F11:
+        toggle_fullscreen(game)
+        return
     mode = game['mode']
     if mode == MODE_TITLE:
         if key in (GLUT_KEY_LEFT, GLUT_KEY_UP): game['menu_idx'] = (game['menu_idx'] - 1) % len(TITLE_ITEMS)
@@ -2423,37 +2455,42 @@ def special_key_listener(key, x, y):
         elif key == GLUT_KEY_DOWN: game['menu_idx'] = (game['menu_idx'] + 1) % count
         return
 
-    if key == GLUT_KEY_LEFT: game['cam_yaw'] = (game['cam_yaw'] - 7.0) % 360.0
-    elif key == GLUT_KEY_RIGHT: game['cam_yaw'] = (game['cam_yaw'] + 7.0) % 360.0
-    elif key == GLUT_KEY_UP: game['cam_pitch'] = min(72.0, game['cam_pitch'] + 3.0)
-    elif key == GLUT_KEY_DOWN: game['cam_pitch'] = max(44.0, game['cam_pitch'] - 3.0)
+    if key in (GLUT_KEY_LEFT, GLUT_KEY_RIGHT, GLUT_KEY_UP, GLUT_KEY_DOWN):
+        game['special_down'].add(key)
+
+
+def special_key_up_listener(key, x, y):
+    game['special_down'].discard(key)
 
 
 def mouse_listener(button, state, x, y):
     if state != GLUT_DOWN:
         return
-    mode, my = game['mode'], WINDOW_H - y
+    win_w, win_h = game['win_w'], game['win_h']
+    ux = x * (WINDOW_W / float(win_w))
+    uy = WINDOW_H - y * (WINDOW_H / float(win_h))
+    mode = game['mode']
 
     if button == GLUT_LEFT_BUTTON:
         if mode == MODE_TITLE:
             for idx in range(len(TITLE_ITEMS)):
-                if inside_rect(x, my, title_rect(idx)): game['menu_idx'] = idx; select_title_option(idx); return
+                if inside_rect(ux, uy, title_rect(idx)): game['menu_idx'] = idx; select_title_option(idx); return
             return
-        if mode == MODE_CONTROLS and inside_rect(x, my, BACK_BTN): game['mode'] = game['controls_return']; return
-        if mode == MODE_CREDITS and inside_rect(x, my, BACK_BTN): game['mode'] = MODE_TITLE; return
+        if mode == MODE_CONTROLS and inside_rect(ux, uy, BACK_BTN): game['mode'] = game['controls_return']; return
+        if mode == MODE_CREDITS and inside_rect(ux, uy, BACK_BTN): game['mode'] = MODE_TITLE; return
         if mode == MODE_PAUSE:
             for idx in range(len(PAUSE_ITEMS)):
-                if inside_rect(x, my, pause_rect(idx)): game['menu_idx'] = idx; select_pause_option(idx); return
+                if inside_rect(ux, uy, pause_rect(idx)): game['menu_idx'] = idx; select_pause_option(idx); return
             return
         if mode == MODE_UPGRADE:
             for idx in range(len(game['upgrade_choices'])):
-                if inside_rect(x, my, upgrade_rect(idx)): pick_upgrade(game, idx, on_next_floor); return
+                if inside_rect(ux, uy, upgrade_rect(idx)): pick_upgrade(game, idx, on_next_floor); return
             return
         if mode in (MODE_GAME_OVER, MODE_VICTORY):
             for idx in range(2):
-                if inside_rect(x, my, end_rect(idx)): game['menu_idx'] = idx; select_end_option(idx, mode == MODE_VICTORY); return
+                if inside_rect(ux, uy, end_rect(idx)): game['menu_idx'] = idx; select_end_option(idx, mode == MODE_VICTORY); return
             return
-        if mode == MODE_PLAY and inside_rect(x, my, PAUSE_BTN): game['menu_idx'] = 0; game['mode'] = MODE_PAUSE; return
+        if mode == MODE_PLAY and inside_rect(ux, uy, PAUSE_BTN): game['menu_idx'] = 0; game['mode'] = MODE_PAUSE; return
 
     if mode != MODE_PLAY:
         return
@@ -2464,15 +2501,16 @@ def mouse_listener(button, state, x, y):
 
 # display and glut entry point
 def show_screen():
+    win_w, win_h = game['win_w'], game['win_h']
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT)
     glLoadIdentity()
-    glViewport(0, 0, WINDOW_W, WINDOW_H)
+    glViewport(0, 0, win_w, win_h)
 
     eye, target, fov = get_camera(game)
     game['cam_eye'], game['cam_target'], game['cam_fov'] = eye, target, fov
     fwd, _, _ = camera_basis(eye, target)
 
-    glMatrixMode(GL_PROJECTION); glLoadIdentity(); gluPerspective(fov, WINDOW_W / WINDOW_H, 2.0, 5000.0)
+    glMatrixMode(GL_PROJECTION); glLoadIdentity(); gluPerspective(fov, win_w / float(win_h), 2.0, 5000.0)
     glMatrixMode(GL_MODELVIEW); glLoadIdentity(); gluLookAt(*eye, *target, 0.0, 0.0, 1.0)
 
     draw_sky_and_floor(game, eye)
@@ -2506,9 +2544,14 @@ def run_game():
 
     init_title()
 
+    if bool(glutSetKeyRepeat):
+        glutSetKeyRepeat(GLUT_KEY_REPEAT_OFF)
     glutDisplayFunc(show_screen)
+    glutReshapeFunc(reshape_listener)
     glutKeyboardFunc(keyboard_listener)
+    glutKeyboardUpFunc(keyboard_up_listener)
     glutSpecialFunc(special_key_listener)
+    glutSpecialUpFunc(special_key_up_listener)
     glutMouseFunc(mouse_listener)
     glutIdleFunc(idle)
 
